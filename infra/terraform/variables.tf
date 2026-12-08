@@ -131,6 +131,7 @@ variable "github_repo_subjects" {
     "archives-ui"      = "repo:jfortner8@160181019/archives-ui@1368556526"
     "alecita-y-yon"    = "repo:jfortner8@160181019/alecita-y-yon@1411948881"
     "exercise-tracker" = "repo:jfortner8@160181019/exercise-tracker@1460270457"
+    "photo-mapper"     = "repo:jfortner8@160181019/photo-mapper@1442308347"
     # Uses GitHub's default (name-based) subject format.
     "LocalLocatorAPI" = "repo:jfortner8/LocalLocatorAPI"
   }
@@ -143,7 +144,7 @@ variable "github_runner_repos" {
     where pushing a branch becomes admin on the account: list only your own.
   EOT
   type        = list(string)
-  default     = ["archive-api", "archives-ui", "alecita-y-yon", "exercise-tracker", "LocalLocatorAPI"]
+  default     = ["archive-api", "archives-ui", "alecita-y-yon", "exercise-tracker", "photo-mapper", "LocalLocatorAPI"]
 }
 
 variable "derive_memory_mb" {
