@@ -89,6 +89,19 @@ func createTestTable(t *testing.T, ctx context.Context, client *dynamodb.Client,
 			// ordering and paging without also encoding the projection list.
 			// What the projection must contain is a Terraform concern.
 			Projection: &types.Projection{ProjectionType: types.ProjectionTypeAll},
+		}, {
+			// Unlike gsi1, this one matches production exactly: the spine
+			// reads it, and the point of it is that it carries nothing but
+			// the card map - so a test against ALL would prove nothing.
+			IndexName: aws.String("gsi2"),
+			KeySchema: []types.KeySchemaElement{
+				{AttributeName: aws.String("gsi1pk"), KeyType: types.KeyTypeHash},
+				{AttributeName: aws.String("gsi1sk"), KeyType: types.KeyTypeRange},
+			},
+			Projection: &types.Projection{
+				ProjectionType:   types.ProjectionTypeInclude,
+				NonKeyAttributes: []string{"card"},
+			},
 		}},
 	})
 	if err != nil {

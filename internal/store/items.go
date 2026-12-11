@@ -299,6 +299,16 @@ func marshalItem(item *domain.Item) (map[string]types.AttributeValue, error) {
 		return nil, fmt.Errorf("marshal item: %w", err)
 	}
 
+	// The card travels a second time as one map, which is all gsi2 projects.
+	// See cardAttr for why. The flat copy stays for now: gsi1 still projects
+	// it, and the version condition on every write reads the top-level
+	// `version`.
+	card, err := attributevalue.Marshal(item.ItemCard)
+	if err != nil {
+		return nil, fmt.Errorf("marshal item card: %w", err)
+	}
+	av[cardAttr] = card
+
 	key := dynamo.ItemKey(item.ArchiveID, item.ID)
 	av["pk"] = &types.AttributeValueMemberS{Value: key.PK}
 	av["sk"] = &types.AttributeValueMemberS{Value: key.SK}
@@ -312,6 +322,15 @@ func unmarshalItem(av map[string]types.AttributeValue) (domain.Item, error) {
 	if err := attributevalue.UnmarshalMap(av, &item); err != nil {
 		return domain.Item{}, fmt.Errorf("unmarshal item: %w", err)
 	}
+	// Prefer the card map where there is one, so the flat copy can be
+	// dropped later without touching this path. An item written before the
+	// map existed has only the flat copy, which the line above already read.
+	if card, ok := av[cardAttr]; ok {
+		item.ItemCard = domain.ItemCard{}
+		if err := attributevalue.Unmarshal(card, &item.ItemCard); err != nil {
+			return domain.Item{}, fmt.Errorf("unmarshal item card: %w", err)
+		}
+	}
 	if err := fillIdentity(&item.ItemCard, av); err != nil {
 		return domain.Item{}, err
 	}
@@ -320,7 +339,13 @@ func unmarshalItem(av map[string]types.AttributeValue) (domain.Item, error) {
 
 func unmarshalCard(av map[string]types.AttributeValue) (domain.ItemCard, error) {
 	var card domain.ItemCard
-	if err := attributevalue.UnmarshalMap(av, &card); err != nil {
+	var err error
+	if nested, ok := av[cardAttr]; ok {
+		err = attributevalue.Unmarshal(nested, &card)
+	} else {
+		err = attributevalue.UnmarshalMap(av, &card)
+	}
+	if err != nil {
 		return domain.ItemCard{}, fmt.Errorf("unmarshal item card: %w", err)
 	}
 	if err := fillIdentity(&card, av); err != nil {

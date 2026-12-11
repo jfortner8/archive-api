@@ -181,7 +181,7 @@ jobs:
           export TF_VAR_api_key="$(aws lambda get-function-configuration \
             --function-name archive-api \
             --query 'Environment.Variables.API_KEY' --output text)"
-          terraform plan -input=false -lock=false -no-color > plan.txt 2>&1 || {
+          terraform plan -input=false -lock=false -no-color -out=tfplan > plan.txt 2>&1 || {
             echo "exit=failed" >> "$GITHUB_OUTPUT"
             tail -40 plan.txt
             exit 1
@@ -193,6 +193,13 @@ jobs:
             grep -E "^(Plan:|No changes|  # )" plan.txt | head -40
             echo "PLANEOF"
           } >> "$GITHUB_OUTPUT"
+
+      # An index change reads as an in-place table update in the plan above,
+      # which is easy to approve without noticing that it rebuilds the index.
+      # Flagged here as a warning; the apply job refuses it outright.
+      - name: Flag index changes
+        working-directory: infra/terraform
+        run: terraform show -json tfplan | python3 ../scripts/check_index_changes.py --warn
 
       - name: Comment the plan on the pull request
         uses: actions/github-script@v7
@@ -302,6 +309,13 @@ jobs:
             terraform show -no-color tfplan | grep -E "^  # |must be replaced|will be destroyed"
             exit 1
           fi
+
+      # The step above misses index changes: Terraform calls them in-place
+      # updates of the table, while DynamoDB deletes the index and rebuilds
+      # it. See the script for how that once took the spine down.
+      - name: Refuse to change an existing index
+        working-directory: infra/terraform
+        run: terraform show -json tfplan | python3 ../scripts/check_index_changes.py
 
       - name: Apply
         working-directory: infra/terraform
