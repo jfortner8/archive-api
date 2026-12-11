@@ -5,8 +5,10 @@ import (
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
 	"github.com/jfortner8/archive-api/internal/domain"
+	"github.com/jfortner8/archive-api/internal/store/dynamo"
 )
 
 // putWithoutCard writes an item the way a binary from before the card map
@@ -21,6 +23,10 @@ func putWithoutCard(t *testing.T, s *Store, archive domain.ArchiveID, item *doma
 	av, err := marshalItem(item)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
+	}
+	// Spread the card back out flat, as the old layout stored it.
+	for name, value := range av[cardAttr].(*types.AttributeValueMemberM).Value {
+		av[name] = value
 	}
 	delete(av, cardAttr)
 	if _, err := s.client.PutItem(context.Background(), &dynamodb.PutItemInput{TableName: &s.table, Item: av}); err != nil {
@@ -126,3 +132,70 @@ func TestBackfillCards(t *testing.T) {
 		t.Errorf("second backfill found %d items, want 0", again.Scanned)
 	}
 }
+
+// The card is stored once, inside the map. Only `version` is also kept
+// top-level, because the conditional writes test it there.
+func TestCardFieldsAreStoredOnlyInTheMap(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	archive := domain.NewArchiveID()
+	item := mustCreate(t, s, archive, newPhoto("Blue Ridge", nil))
+
+	out, err := s.client.GetItem(ctx, &dynamodb.GetItemInput{
+		TableName: &s.table,
+		Key:       keyToAV(dynamo.ItemKey(archive, item.ID)),
+	})
+	if err != nil {
+		t.Fatalf("get raw: %v", err)
+	}
+	for _, flat := range []string{"title", "typeId", "tags", "createdAt", "fileCount"} {
+		if _, ok := out.Item[flat]; ok {
+			t.Errorf("%q is stored top-level; it belongs only in the card map", flat)
+		}
+	}
+	if _, ok := out.Item[cardAttr]; !ok {
+		t.Error("no card map stored")
+	}
+	if _, ok := out.Item[versionAttr]; !ok {
+		t.Error("no top-level version; conditional writes need it")
+	}
+
+	// And the conditional write path still works against that layout.
+	if _, err := s.PatchItem(ctx, archive, item.ID, domain.ItemPatch{Title: domain.SetTo("Renamed")}, &item.Version); err != nil {
+		t.Fatalf("patch with If-Match: %v", err)
+	}
+	got, err := s.GetItem(ctx, archive, item.ID)
+	if err != nil || got.Title != "Renamed" || got.Version != 2 {
+		t.Fatalf("after patch: %+v, %v", got.ItemCard, err)
+	}
+}
+
+// An item written while both layouts were stored keeps its old flat fields
+// until its next write. The map must win, or an edit made since would read
+// back as the stale value.
+func TestTheCardMapWinsOverStaleFlatFields(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	archive := domain.NewArchiveID()
+	item := mustCreate(t, s, archive, newPhoto("Current", nil))
+
+	key := keyToAV(dynamo.ItemKey(archive, item.ID))
+	if _, err := s.client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName:                 &s.table,
+		Key:                       key,
+		UpdateExpression:          strPtr("SET title = :stale"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{":stale": &types.AttributeValueMemberS{Value: "Stale"}},
+	}); err != nil {
+		t.Fatalf("plant stale field: %v", err)
+	}
+
+	got, err := s.GetItem(ctx, archive, item.ID)
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if got.Title != "Current" {
+		t.Errorf("title = %q, want the card map's %q", got.Title, "Current")
+	}
+}
+
+func strPtr(s string) *string { return &s }

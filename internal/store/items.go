@@ -299,13 +299,21 @@ func marshalItem(item *domain.Item) (map[string]types.AttributeValue, error) {
 		return nil, fmt.Errorf("marshal item: %w", err)
 	}
 
-	// The card travels a second time as one map, which is all gsi2 projects.
-	// See cardAttr for why. The flat copy stays for now: gsi1 still projects
-	// it, and the version condition on every write reads the top-level
-	// `version`.
+	// The card is stored once, as a single map - all the spine index
+	// projects (see cardAttr). Its fields came out flat above, because Item
+	// embeds ItemCard, so they are moved rather than copied. `version` is the
+	// one exception: it stays top-level too, because every conditional write
+	// reads it there.
 	card, err := attributevalue.Marshal(item.ItemCard)
 	if err != nil {
 		return nil, fmt.Errorf("marshal item card: %w", err)
+	}
+	if fields, ok := card.(*types.AttributeValueMemberM); ok {
+		for name := range fields.Value {
+			if name != versionAttr {
+				delete(av, name)
+			}
+		}
 	}
 	av[cardAttr] = card
 
@@ -322,9 +330,10 @@ func unmarshalItem(av map[string]types.AttributeValue) (domain.Item, error) {
 	if err := attributevalue.UnmarshalMap(av, &item); err != nil {
 		return domain.Item{}, fmt.Errorf("unmarshal item: %w", err)
 	}
-	// Prefer the card map where there is one, so the flat copy can be
-	// dropped later without touching this path. An item written before the
-	// map existed has only the flat copy, which the line above already read.
+	// The card map wins over anything flat. Items from before the map have
+	// only flat card fields, which the line above already read; items
+	// written between the map arriving and the flat copy being dropped have
+	// both, and their flat copy may be stale after an edit.
 	if card, ok := av[cardAttr]; ok {
 		item.ItemCard = domain.ItemCard{}
 		if err := attributevalue.Unmarshal(card, &item.ItemCard); err != nil {

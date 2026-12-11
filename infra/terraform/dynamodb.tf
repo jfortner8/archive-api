@@ -16,37 +16,12 @@
 # Every secondary index's INCLUDE list, in one place so the precondition on
 # the table can check them. DynamoDB refuses more than 20 per index, and it
 # refuses at apply time - after Terraform has already deleted the old index
-# to change it. That is exactly how adding a 21st attribute once left
+# to change it. That is exactly how adding a 21st attribute to gsi1 once left
 # production with no spine. Checking here makes it a failed plan on the PR.
 locals {
   gsi_projections = {
-    gsi1 = local.gsi1_attributes
     gsi2 = local.gsi2_attributes
   }
-
-  # Legacy: being replaced by gsi2. Do not add to this list.
-  gsi1_attributes = [
-    "typeId",
-    "typeVersion",
-    "title",
-    "date",
-    "dateNormalized",
-    "location",
-    "h3r6",
-    "placeId",
-    "tags",
-    "subjects",
-    "capabilities",
-    "coverFileId",
-    "coverKey",
-    "coverContentType",
-    "coverW",
-    "coverH",
-    "fileCount",
-    "createdAt",
-    "updatedAt",
-    "version",
-  ]
 
   # The whole card as one map (internal/store/card.go). A new card field is
   # a code change; this list should never need to change again.
@@ -79,49 +54,25 @@ resource "aws_dynamodb_table" "archive" {
     type = "S"
   }
 
-  # GSI1 is "the spine": gsi1pk = ARCH#<aid>#ITEM, gsi1sk = <dateSort>#<itemId>.
+  # gsi2 is "the spine": gsi1pk = ARCH#<aid>#ITEM, gsi1sk = <dateSort>#<itemId>.
+  # (The key attributes keep their gsi1 names: renaming them would mean
+  # rewriting every item for no benefit.)
   #
-  # The INCLUDE projection is the load-bearing decision in this whole design.
-  # Because it carries tags, subjects, placeId, typeId, capabilities, the date
-  # fields and the coordinates, ONE narrow Query answers filtering, faceting,
-  # timeline layout, map pins and sorted pagination without ever reading the
-  # base table. The base table is touched only for item detail.
+  # It projects one attribute, `card` - the item's whole ItemCard as a map.
+  # ONE narrow Query therefore answers filtering, faceting, timeline layout,
+  # map pins and sorted pagination without reading the base table, which is
+  # touched only for item detail. Filtering happens in Go, never in
+  # DynamoDB, so nothing needs the card's fields projected one by one.
   #
-  # Every projected attribute is common metadata, never type-specific - which
-  # is why adding an item type never requires an index change.
+  # Why one map rather than a list of attributes: an INCLUDE list is capped
+  # at 20, and changing it deletes and rebuilds the index. gsi1 listed the
+  # card's attributes individually; adding a 21st took it down. With the card
+  # as a single attribute, adding a field to it never touches the index.
   #
-  # "subjects" is a single list of {id, kind, name} rather than parallel
-  # personIds/personNames/animalIds arrays. People and pets are one entity
-  # with a kind, so one attribute serves every kind there will ever be -
-  # adding vehicles or organisations later needs no index change, and neither
-  # does adding a field to each entry (a "photographer" vs "depicted" role,
-  # say).
-  #
-  # Note the projection list is the one thing here that cannot be altered in
-  # place: DynamoDB requires deleting and rebuilding an index to change it.
-  # That is minutes of backfill at this size, not a migration - but it is why
-  # this list got a second look before the first apply.
-  global_secondary_index {
-    name            = "gsi1"
-    hash_key        = "gsi1pk"
-    range_key       = "gsi1sk"
-    projection_type = "INCLUDE"
-
-    # DynamoDB projects TOP-LEVEL attributes only, so anything nested travels
-    # inside its parent map: "dateNormalized" carries the sort key, bounds,
-    # precision and band tier; "location" carries lat, lon and confidence.
-    # Listing those inner fields individually would silently project nothing.
-    non_key_attributes = local.gsi1_attributes
-  }
-
-  # gsi2 is what the spine reads. Same keys as gsi1, but it projects only
-  # the item's `card` map, so adding a field to the card never touches the
-  # index - no rebuild, no downtime, no 20-attribute ceiling.
-  #
-  # Added alongside gsi1 rather than changing gsi1 in place, because a
-  # changed projection is a delete-then-create and the spine would be down in
-  # between. Once gsi2 is serving, gsi1 is removed by hand (CI refuses to
-  # remove an index).
+  # Never change this block in place. CI refuses to apply a plan that alters
+  # or removes an existing index (infra/scripts/check_index_changes.py).
+  # If an index really must change, add a new one alongside, move the code to
+  # it, then remove the old one by hand.
   global_secondary_index {
     name               = "gsi2"
     hash_key           = "gsi1pk"
