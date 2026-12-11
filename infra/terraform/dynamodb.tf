@@ -89,7 +89,6 @@ resource "aws_dynamodb_table" "archive" {
       "coverW",
       "coverH",
       "fileCount",
-      "needsReview",
       "createdAt",
       "updatedAt",
       "version",
