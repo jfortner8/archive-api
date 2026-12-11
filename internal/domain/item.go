@@ -92,12 +92,12 @@ type SubjectRef struct {
 // ItemCard is everything the gallery, the map and the timeline need, and
 // exactly what the secondary index carries.
 //
-// The split from Item is not cosmetic: these are the attributes projected
-// into GSI1, so one Query answers filtering, sorting, faceting and thumbnail
-// rendering without touching the base table. Anything added here has to be
-// added to the index projection too - and since DynamoDB projects only
-// top-level attributes, a nested value like a date's sort key has to travel
-// inside its parent map rather than on its own.
+// The split from Item is not cosmetic: the card is stored as one map, and
+// that map is all the spine index (gsi2) projects, so one Query answers
+// filtering, sorting, faceting and thumbnail rendering without touching the
+// base table. A field added here reaches the index automatically - there is
+// no projection list to update, and none should be added (see
+// internal/store/card.go for why).
 type ItemCard struct {
 	ID        ItemID    `json:"id" dynamodbav:"-"`
 	ArchiveID ArchiveID `json:"archiveId" dynamodbav:"-"`

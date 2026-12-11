@@ -45,10 +45,9 @@ const (
 )
 
 // SpineIndexName is the index the spine is read from: every item in an
-// archive, ordered by date. gsi2 has the same keys as gsi1 (gsi1pk/gsi1sk)
-// but projects only the item's card map, so its projection never has to
-// change. gsi1, which lists the card's attributes one by one, is kept only
-// until gsi2 is serving and is then removed.
+// archive, ordered by date. Its keys keep their original gsi1pk/gsi1sk
+// names; it projects only the item's card map, so its projection never has
+// to change.
 const SpineIndexName = "gsi2"
 
 func archivePK(id domain.ArchiveID) string { return archivePartition + string(id) }
@@ -144,7 +143,7 @@ func AccountIDFromMemberSK(sk string) (domain.AccountID, error) {
 	return domain.AccountID(id), nil
 }
 
-// ItemIndexPK is GSI1's partition: every item in one archive.
+// ItemIndexPK is the spine index's partition: every item in one archive.
 func ItemIndexPK(archive domain.ArchiveID) string {
 	return archivePK(archive) + "#ITEM"
 }

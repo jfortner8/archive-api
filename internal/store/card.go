@@ -23,6 +23,11 @@ import (
 // costs nothing.
 const cardAttr = "card"
 
+// versionAttr is the top-level copy of the card's version, which every
+// conditional write tests. It is the only card field also stored outside
+// the map.
+const versionAttr = "version"
+
 // batchGetLimit is DynamoDB's cap on keys per BatchGetItem.
 const batchGetLimit = 100
 
@@ -30,9 +35,10 @@ const batchGetLimit = 100
 // items from the base table.
 //
 // gsi2 only carries `card`, so a row for an item written before the map
-// existed - or rewritten by a binary that predates it - reaches here with
-// nothing but its keys. Reading the base item recovers the card from the flat
-// attributes. Once BackfillCards has run, this finds nothing to do.
+// existed reaches here with nothing but its keys. Reading the base item
+// recovers the card from the flat attributes. Production was backfilled on
+// 2026-12-11, so this should find nothing; it stays as a guard for an item
+// restored from a point-in-time backup older than that.
 func (s *Store) fillMissingCards(ctx context.Context, rows []map[string]types.AttributeValue) error {
 	var missing []int
 	for i, av := range rows {
