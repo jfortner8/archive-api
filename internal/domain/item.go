@@ -150,6 +150,13 @@ type ItemCard struct {
 
 	FileCount int `json:"fileCount" dynamodbav:"fileCount"`
 
+	// NeedsReview marks an item that exists but has not been catalogued yet -
+	// typically one of a batch uploaded with nothing but a filename. It is a
+	// person's statement, not something derived: an item with no date may be
+	// fully catalogued, and one with a date may still need a look. Omitted
+	// when false, so items written before the flag existed read as reviewed.
+	NeedsReview bool `json:"needsReview,omitempty" dynamodbav:"needsReview,omitempty"`
+
 	CreatedAt time.Time `json:"createdAt" dynamodbav:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt" dynamodbav:"updatedAt"`
 

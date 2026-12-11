@@ -311,6 +311,7 @@ paths:
         - $ref: "#/components/parameters/FilterHasDate"
         - $ref: "#/components/parameters/FilterHasGeo"
         - $ref: "#/components/parameters/FilterHasFiles"
+        - $ref: "#/components/parameters/FilterNeedsReview"
         - $ref: "#/components/parameters/FilterBBox"
       responses:
         "200":
@@ -882,6 +883,7 @@ paths:
         - $ref: "#/components/parameters/FilterHasDate"
         - $ref: "#/components/parameters/FilterHasGeo"
         - $ref: "#/components/parameters/FilterHasFiles"
+        - $ref: "#/components/parameters/FilterNeedsReview"
         - $ref: "#/components/parameters/FilterBBox"
         - $ref: "#/components/parameters/SortParam"
         - name: covers
@@ -948,6 +950,7 @@ paths:
         - $ref: "#/components/parameters/FilterHasDate"
         - $ref: "#/components/parameters/FilterHasGeo"
         - $ref: "#/components/parameters/FilterHasFiles"
+        - $ref: "#/components/parameters/FilterNeedsReview"
         - $ref: "#/components/parameters/FilterBBox"
         - name: facets
           in: query
@@ -1138,6 +1141,13 @@ components:
     FilterHasFiles:
       name: hasFiles
       in: query
+      schema: { type: boolean }
+    FilterNeedsReview:
+      name: needsReview
+      in: query
+      description: >
+        `true` reaches the items flagged as not yet catalogued - the review
+        queue. `false` excludes them.
       schema: { type: boolean }
     FilterBBox:
       name: bbox
@@ -1494,6 +1504,13 @@ components:
           description: >
             True when a person chose the cover. A derived cover is recomputed
             as files change; a chosen one is left alone.
+        needsReview:
+          type: boolean
+          description: >
+            True when the item has been flagged as not yet catalogued - for
+            example one of a batch uploaded with nothing but a filename.
+            Omitted when false. Set by the client, never derived: an undated
+            item may be fully catalogued.
         coverUrl: { type: string, format: uri, readOnly: true }
         coverWidth: { type: integer }
         coverHeight: { type: integer }
@@ -1540,6 +1557,9 @@ components:
         attributes:
           type: object
           additionalProperties: true
+        needsReview:
+          type: boolean
+          description: Flag the item as not yet catalogued. Defaults to false.
 
     ItemPatch:
       type: object
@@ -1568,6 +1588,9 @@ components:
           nullable: true
           additionalProperties: true
         coverFileId: { type: string, nullable: true }
+        needsReview:
+          type: boolean
+          description: Set false once the item has been catalogued.
 
     ItemType:
       type: object
