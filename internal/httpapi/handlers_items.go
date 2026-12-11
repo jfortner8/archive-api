@@ -109,6 +109,9 @@ func (s *Server) createItem(w http.ResponseWriter, r *http.Request) error {
 	if body.Attributes != nil {
 		item.Attributes = *body.Attributes
 	}
+	if body.NeedsReview != nil {
+		item.NeedsReview = *body.NeedsReview
+	}
 
 	// The type's current version is recorded, so a later narrowing change to
 	// that type can be detected rather than silently misapplied.
@@ -129,7 +132,7 @@ func (s *Server) createItem(w http.ResponseWriter, r *http.Request) error {
 var patchFields = map[string]bool{
 	"title": true, "date": true, "location": true, "placeId": true,
 	"notes": true, "tags": true, "subjects": true, "attributes": true,
-	"coverFileId": true,
+	"coverFileId": true, "needsReview": true,
 }
 
 func (s *Server) patchItem(w http.ResponseWriter, r *http.Request) error {
@@ -266,6 +269,16 @@ func buildPatch(raw map[string]json.RawMessage) (domain.ItemPatch, error) {
 		} else {
 			patch.CoverFileID = domain.SetTo(domain.FileID(coverFileID))
 		}
+	}
+
+	// A flag has no third state: null is refused rather than read as false,
+	// so a client bug cannot silently mark an item reviewed.
+	if value, ok := raw["needsReview"]; ok {
+		var needsReview *bool
+		if err := json.Unmarshal(value, &needsReview); err != nil || needsReview == nil {
+			return patch, errBadRequest("needsReview must be true or false")
+		}
+		patch.NeedsReview = domain.SetTo(*needsReview)
 	}
 
 	return patch, nil

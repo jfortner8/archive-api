@@ -76,6 +76,10 @@ type Filter struct {
 	HasGeo   *bool
 	HasFiles *bool
 
+	// NeedsReview narrows to items flagged as not yet catalogued, or (false)
+	// to everything else.
+	NeedsReview *bool
+
 	BBox *BBox
 }
 
@@ -101,7 +105,7 @@ var filterParams = map[string]bool{
 	"subjectId": true, "subjectMode": true, "subjectKind": true,
 	"placeId": true, "has": true, "from": true, "to": true,
 	"dateOverlap": true, "hasDate": true, "hasGeo": true, "hasFiles": true,
-	"bbox": true,
+	"needsReview": true, "bbox": true,
 }
 
 // IsFilterParam reports whether a parameter belongs to the shared grammar, so
@@ -159,6 +163,7 @@ func ParseFilter(values url.Values) (Filter, error) {
 	}
 	for name, target := range map[string]**bool{
 		"hasDate": &f.HasDate, "hasGeo": &f.HasGeo, "hasFiles": &f.HasFiles,
+		"needsReview": &f.NeedsReview,
 	} {
 		if values.Get(name) == "" {
 			continue
@@ -249,6 +254,9 @@ func (f Filter) Matches(card *ItemCard) bool {
 		return false
 	}
 	if f.HasFiles != nil && (card.FileCount > 0) != *f.HasFiles {
+		return false
+	}
+	if f.NeedsReview != nil && card.NeedsReview != *f.NeedsReview {
 		return false
 	}
 
@@ -381,6 +389,7 @@ func (f Filter) Hash() string {
 	fmt.Fprintf(&b, "mode=%s,%s;overlap=%t;", f.TagMode, f.SubjectMode, f.DateOverlap)
 	fmt.Fprintf(&b, "from=%s;to=%s;", f.From.Format(time.RFC3339), f.To.Format(time.RFC3339))
 	fmt.Fprintf(&b, "hasDate=%v;hasGeo=%v;hasFiles=%v;", boolPtr(f.HasDate), boolPtr(f.HasGeo), boolPtr(f.HasFiles))
+	fmt.Fprintf(&b, "needsReview=%v;", boolPtr(f.NeedsReview))
 	if f.BBox != nil {
 		fmt.Fprintf(&b, "bbox=%g,%g,%g,%g;", f.BBox.MinLon, f.BBox.MinLat, f.BBox.MaxLon, f.BBox.MaxLat)
 	}

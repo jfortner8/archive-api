@@ -419,15 +419,18 @@ type Item struct {
 	Id             string          `json:"id"`
 
 	// Location Where this particular item was recorded - possibly some way from anything named. Coordinates are optional; in a real archive a location is very often nothing but a label.
-	Location    *ArchiveLocation `json:"location,omitempty"`
-	Notes       *string          `json:"notes,omitempty"`
-	PlaceId     *string          `json:"placeId,omitempty"`
-	Subjects    []SubjectRef     `json:"subjects"`
-	Tags        []string         `json:"tags"`
-	Title       string           `json:"title"`
-	TypeId      string           `json:"typeId"`
-	TypeVersion int              `json:"typeVersion"`
-	UpdatedAt   time.Time        `json:"updatedAt"`
+	Location *ArchiveLocation `json:"location,omitempty"`
+
+	// NeedsReview True when the item has been flagged as not yet catalogued - for example one of a batch uploaded with nothing but a filename. Omitted when false. Set by the client, never derived: an undated item may be fully catalogued.
+	NeedsReview *bool        `json:"needsReview,omitempty"`
+	Notes       *string      `json:"notes,omitempty"`
+	PlaceId     *string      `json:"placeId,omitempty"`
+	Subjects    []SubjectRef `json:"subjects"`
+	Tags        []string     `json:"tags"`
+	Title       string       `json:"title"`
+	TypeId      string       `json:"typeId"`
+	TypeVersion int          `json:"typeVersion"`
+	UpdatedAt   time.Time    `json:"updatedAt"`
 }
 
 // ItemCard What the gallery, map and timeline need, and exactly what the secondary index carries - so one query serves all three without reading whole items.
@@ -458,14 +461,17 @@ type ItemCard struct {
 	Id             string          `json:"id"`
 
 	// Location Where this particular item was recorded - possibly some way from anything named. Coordinates are optional; in a real archive a location is very often nothing but a label.
-	Location    *ArchiveLocation `json:"location,omitempty"`
-	PlaceId     *string          `json:"placeId,omitempty"`
-	Subjects    []SubjectRef     `json:"subjects"`
-	Tags        []string         `json:"tags"`
-	Title       string           `json:"title"`
-	TypeId      string           `json:"typeId"`
-	TypeVersion int              `json:"typeVersion"`
-	UpdatedAt   time.Time        `json:"updatedAt"`
+	Location *ArchiveLocation `json:"location,omitempty"`
+
+	// NeedsReview True when the item has been flagged as not yet catalogued - for example one of a batch uploaded with nothing but a filename. Omitted when false. Set by the client, never derived: an undated item may be fully catalogued.
+	NeedsReview *bool        `json:"needsReview,omitempty"`
+	PlaceId     *string      `json:"placeId,omitempty"`
+	Subjects    []SubjectRef `json:"subjects"`
+	Tags        []string     `json:"tags"`
+	Title       string       `json:"title"`
+	TypeId      string       `json:"typeId"`
+	TypeVersion int          `json:"typeVersion"`
+	UpdatedAt   time.Time    `json:"updatedAt"`
 }
 
 // ItemCreate defines model for ItemCreate.
@@ -481,12 +487,15 @@ type ItemCreate struct {
 
 	// Location Where this particular item was recorded - possibly some way from anything named. Coordinates are optional; in a real archive a location is very often nothing but a label.
 	Location *ArchiveLocation `json:"location,omitempty"`
-	Notes    *string          `json:"notes,omitempty"`
-	PlaceId  *string          `json:"placeId,omitempty"`
-	Subjects *[]SubjectRef    `json:"subjects,omitempty"`
-	Tags     *[]string        `json:"tags,omitempty"`
-	Title    string           `json:"title"`
-	TypeId   string           `json:"typeId"`
+
+	// NeedsReview Flag the item as not yet catalogued. Defaults to false.
+	NeedsReview *bool         `json:"needsReview,omitempty"`
+	Notes       *string       `json:"notes,omitempty"`
+	PlaceId     *string       `json:"placeId,omitempty"`
+	Subjects    *[]SubjectRef `json:"subjects,omitempty"`
+	Tags        *[]string     `json:"tags,omitempty"`
+	Title       string        `json:"title"`
+	TypeId      string        `json:"typeId"`
 }
 
 // ItemPatch Absent fields are left alone; fields sent as `null` are cleared.
@@ -499,11 +508,14 @@ type ItemPatch struct {
 
 	// Location Send `null` to clear the location.
 	Location *ArchiveLocation `json:"location,omitempty"`
-	Notes    *string          `json:"notes"`
-	PlaceId  *string          `json:"placeId"`
-	Subjects *[]SubjectRef    `json:"subjects"`
-	Tags     *[]string        `json:"tags"`
-	Title    *string          `json:"title,omitempty"`
+
+	// NeedsReview Set false once the item has been catalogued.
+	NeedsReview *bool         `json:"needsReview,omitempty"`
+	Notes       *string       `json:"notes"`
+	PlaceId     *string       `json:"placeId"`
+	Subjects    *[]SubjectRef `json:"subjects"`
+	Tags        *[]string     `json:"tags"`
+	Title       *string       `json:"title,omitempty"`
 }
 
 // ItemType defines model for ItemType.
@@ -778,6 +790,9 @@ type FilterHasFiles = bool
 // FilterHasGeo defines model for FilterHasGeo.
 type FilterHasGeo = bool
 
+// FilterNeedsReview defines model for FilterNeedsReview.
+type FilterNeedsReview = bool
+
 // FilterPlaceId defines model for FilterPlaceId.
 type FilterPlaceId = []string
 
@@ -894,6 +909,9 @@ type ListItemsParams struct {
 	HasGeo   *FilterHasGeo   `form:"hasGeo,omitempty" json:"hasGeo,omitempty"`
 	HasFiles *FilterHasFiles `form:"hasFiles,omitempty" json:"hasFiles,omitempty"`
 
+	// NeedsReview `true` reaches the items flagged as not yet catalogued - the review queue. `false` excludes them.
+	NeedsReview *FilterNeedsReview `form:"needsReview,omitempty" json:"needsReview,omitempty"`
+
 	// Bbox `minLon,minLat,maxLon,maxLat`. A box whose minLon exceeds its maxLon wraps the antimeridian rather than matching nothing, which is what a map panned past 180° sends. Items without coordinates never match.
 	Bbox *FilterBBox `form:"bbox,omitempty" json:"bbox,omitempty"`
 }
@@ -949,6 +967,9 @@ type GetItemFacetsParams struct {
 	// HasGeo Whether the item has coordinates, as opposed to only a place label.
 	HasGeo   *FilterHasGeo   `form:"hasGeo,omitempty" json:"hasGeo,omitempty"`
 	HasFiles *FilterHasFiles `form:"hasFiles,omitempty" json:"hasFiles,omitempty"`
+
+	// NeedsReview `true` reaches the items flagged as not yet catalogued - the review queue. `false` excludes them.
+	NeedsReview *FilterNeedsReview `form:"needsReview,omitempty" json:"needsReview,omitempty"`
 
 	// Bbox `minLon,minLat,maxLon,maxLat`. A box whose minLon exceeds its maxLon wraps the antimeridian rather than matching nothing, which is what a map panned past 180° sends. Items without coordinates never match.
 	Bbox *FilterBBox `form:"bbox,omitempty" json:"bbox,omitempty"`
@@ -1008,6 +1029,9 @@ type GetItemIndexParams struct {
 	// HasGeo Whether the item has coordinates, as opposed to only a place label.
 	HasGeo   *FilterHasGeo   `form:"hasGeo,omitempty" json:"hasGeo,omitempty"`
 	HasFiles *FilterHasFiles `form:"hasFiles,omitempty" json:"hasFiles,omitempty"`
+
+	// NeedsReview `true` reaches the items flagged as not yet catalogued - the review queue. `false` excludes them.
+	NeedsReview *FilterNeedsReview `form:"needsReview,omitempty" json:"needsReview,omitempty"`
 
 	// Bbox `minLon,minLat,maxLon,maxLat`. A box whose minLon exceeds its maxLon wraps the antimeridian rather than matching nothing, which is what a map panned past 180° sends. Items without coordinates never match.
 	Bbox *FilterBBox             `form:"bbox,omitempty" json:"bbox,omitempty"`

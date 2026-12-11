@@ -137,6 +137,30 @@ func TestUndatedItemsNeedHasDate(t *testing.T) {
 	}
 }
 
+func TestNeedsReviewFilter(t *testing.T) {
+	flagged := card("IMG_2041", func(c *ItemCard) { c.NeedsReview = true })
+	reviewed := card("Catalogued", nil)
+
+	if !parse(t, "needsReview=true").Matches(&flagged) {
+		t.Error("needsReview=true did not reach a flagged item")
+	}
+	if parse(t, "needsReview=true").Matches(&reviewed) {
+		t.Error("needsReview=true matched an unflagged item")
+	}
+	if !parse(t, "needsReview=false").Matches(&reviewed) {
+		t.Error("needsReview=false did not reach an unflagged item")
+	}
+	if parse(t, "needsReview=false").Matches(&flagged) {
+		t.Error("needsReview=false matched a flagged item")
+	}
+
+	// The flag is part of the filter's identity, or a cached unfiltered
+	// response would answer the review queue.
+	if parse(t, "needsReview=true").Hash() == parse(t, "").Hash() {
+		t.Error("needsReview did not change the cache key")
+	}
+}
+
 func TestSubjectFiltering(t *testing.T) {
 	grandma := SubjectID("sub_grandma")
 	rufus := SubjectID("sub_rufus")

@@ -193,6 +193,44 @@ func TestPatchCanClearAField(t *testing.T) {
 	}
 }
 
+// TestNeedsReviewRoundTrips covers the batch-upload flow: an item is created
+// flagged, shows up as flagged, and is cleared once someone catalogues it.
+func TestNeedsReviewRoundTrips(t *testing.T) {
+	s, _ := newTestServer(t)
+
+	created := decode[gen.Item](t, do(t, s, "POST", itemsPath(), requestOpts{
+		token: ownerToken,
+		body:  map[string]any{"typeId": "photo", "title": "IMG_2041", "needsReview": true},
+	}))
+	if created.NeedsReview == nil || !*created.NeedsReview {
+		t.Fatalf("needsReview = %v after creating flagged, want true", created.NeedsReview)
+	}
+
+	// Patching anything else leaves the flag alone.
+	untouched := decode[gen.Item](t, do(t, s, "PATCH", itemPath(created.Id), requestOpts{
+		token: ownerToken, body: map[string]any{"notes": "edited"},
+	}))
+	if untouched.NeedsReview == nil || !*untouched.NeedsReview {
+		t.Error("an unrelated patch cleared needsReview")
+	}
+
+	cleared := decode[gen.Item](t, do(t, s, "PATCH", itemPath(created.Id), requestOpts{
+		token: ownerToken, body: map[string]any{"needsReview": false},
+	}))
+	if cleared.NeedsReview != nil {
+		t.Errorf("needsReview = %v after clearing, want absent", *cleared.NeedsReview)
+	}
+
+	// Null is not false: it is refused, so a client bug cannot quietly mark
+	// an item reviewed.
+	rec := do(t, s, "PATCH", itemPath(created.Id), requestOpts{
+		token: ownerToken, body: map[string]any{"needsReview": nil},
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("needsReview: null = %d, want 400", rec.Code)
+	}
+}
+
 // TestCircaWithoutAUnitRoundTrips covers writing a date the way people
 // actually write one, and confirms the inferred width comes back on the
 // record rather than being recomputed by every reader.

@@ -61,6 +61,7 @@ func toGenItem(item domain.Item, urls fileURLs) gen.Item {
 		Capabilities:   card.Capabilities,
 		CoverFileId:    card.CoverFileId,
 		CoverPinned:    card.CoverPinned,
+		NeedsReview:    card.NeedsReview,
 		CoverUrl:       card.CoverUrl,
 		CoverWidth:     card.CoverWidth,
 		CoverHeight:    card.CoverHeight,
@@ -116,6 +117,9 @@ func toGenCard(card domain.ItemCard, urls fileURLs) gen.ItemCard {
 	}
 	if card.CoverPinned {
 		out.CoverPinned = ptr(true)
+	}
+	if card.NeedsReview {
+		out.NeedsReview = ptr(true)
 	}
 	if url, ok := urls.byFile[card.CoverFileID]; ok {
 		out.CoverUrl = ptr(url)

@@ -59,6 +59,7 @@ func seedGallery(t *testing.T, data *fakeStore) {
 	})
 	photo(t, data, "Undated box", "", func(i *domain.Item) {
 		i.Tags = []string{"unsorted"}
+		i.NeedsReview = true
 	})
 }
 
@@ -161,6 +162,8 @@ func TestIndexAppliesTheFilter(t *testing.T) {
 		{"?typeId=photo-two-sided", []string{"Asheville postcard"}},
 		{"?q=pier", []string{"Charleston pier"}},
 		{"?hasDate=false", []string{"Undated box"}},
+		{"?needsReview=true", []string{"Undated box"}},
+		{"?needsReview=false", []string{"Asheville morning", "Asheville postcard", "Charleston pier"}},
 		{"?hasGeo=true", []string{"Asheville morning", "Charleston pier"}},
 		{"?from=1955&to=1960", []string{"Asheville postcard"}},
 		// A box over western North Carolina, which excludes Charleston.

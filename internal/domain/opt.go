@@ -54,6 +54,7 @@ type ItemPatch struct {
 	Subjects    Opt[[]SubjectRef]
 	Attributes  Opt[map[string]any]
 	CoverFileID Opt[FileID]
+	NeedsReview Opt[bool]
 }
 
 // Apply mutates an item in place. Call Normalize afterwards to refresh the
@@ -113,5 +114,8 @@ func (p ItemPatch) Apply(item *Item) {
 	case p.CoverFileID.Clears():
 		item.CoverFileID = ""
 		item.CoverPinned = false
+	}
+	if v, ok := p.NeedsReview.Get(); ok {
+		item.NeedsReview = v
 	}
 }
