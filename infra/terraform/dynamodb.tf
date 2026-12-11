@@ -13,6 +13,46 @@
 # Only pk/sk and the GSI keys are declared here. DynamoDB is schemaless for
 # every other attribute, which is exactly what lets new item types ship
 # without a migration.
+# Every secondary index's INCLUDE list, in one place so the precondition on
+# the table can check them. DynamoDB refuses more than 20 per index, and it
+# refuses at apply time - after Terraform has already deleted the old index
+# to change it. That is exactly how adding a 21st attribute once left
+# production with no spine. Checking here makes it a failed plan on the PR.
+locals {
+  gsi_projections = {
+    gsi1 = local.gsi1_attributes
+    gsi2 = local.gsi2_attributes
+  }
+
+  # Legacy: being replaced by gsi2. Do not add to this list.
+  gsi1_attributes = [
+    "typeId",
+    "typeVersion",
+    "title",
+    "date",
+    "dateNormalized",
+    "location",
+    "h3r6",
+    "placeId",
+    "tags",
+    "subjects",
+    "capabilities",
+    "coverFileId",
+    "coverKey",
+    "coverContentType",
+    "coverW",
+    "coverH",
+    "fileCount",
+    "createdAt",
+    "updatedAt",
+    "version",
+  ]
+
+  # The whole card as one map (internal/store/card.go). A new card field is
+  # a code change; this list should never need to change again.
+  gsi2_attributes = ["card"]
+}
+
 resource "aws_dynamodb_table" "archive" {
   name         = var.dynamodb_table_name
   billing_mode = "PAY_PER_REQUEST"
@@ -71,28 +111,23 @@ resource "aws_dynamodb_table" "archive" {
     # inside its parent map: "dateNormalized" carries the sort key, bounds,
     # precision and band tier; "location" carries lat, lon and confidence.
     # Listing those inner fields individually would silently project nothing.
-    non_key_attributes = [
-      "typeId",
-      "typeVersion",
-      "title",
-      "date",
-      "dateNormalized",
-      "location",
-      "h3r6",
-      "placeId",
-      "tags",
-      "subjects",
-      "capabilities",
-      "coverFileId",
-      "coverKey",
-      "coverContentType",
-      "coverW",
-      "coverH",
-      "fileCount",
-      "createdAt",
-      "updatedAt",
-      "version",
-    ]
+    non_key_attributes = local.gsi1_attributes
+  }
+
+  # gsi2 is what the spine reads. Same keys as gsi1, but it projects only
+  # the item's `card` map, so adding a field to the card never touches the
+  # index - no rebuild, no downtime, no 20-attribute ceiling.
+  #
+  # Added alongside gsi1 rather than changing gsi1 in place, because a
+  # changed projection is a delete-then-create and the spine would be down in
+  # between. Once gsi2 is serving, gsi1 is removed by hand (CI refuses to
+  # remove an index).
+  global_secondary_index {
+    name               = "gsi2"
+    hash_key           = "gsi1pk"
+    range_key          = "gsi1sk"
+    projection_type    = "INCLUDE"
+    non_key_attributes = local.gsi2_attributes
   }
 
   # Reaps abandoned drafts and expired idempotency records for free. Items
@@ -113,5 +148,10 @@ resource "aws_dynamodb_table" "archive" {
 
   lifecycle {
     prevent_destroy = true
+
+    precondition {
+      condition     = alltrue([for name, attrs in local.gsi_projections : length(attrs) <= 20])
+      error_message = "A secondary index projects more than 20 non-key attributes, which DynamoDB rejects only after deleting the index. Add the field to the item's card map instead (see internal/store/card.go)."
+    }
   }
 }

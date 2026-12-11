@@ -44,8 +44,12 @@ const (
 	relSK     = "REL#"
 )
 
-// GSI1Name is the one secondary index: the archive's spine, ordered by date.
-const GSI1Name = "gsi1"
+// SpineIndexName is the index the spine is read from: every item in an
+// archive, ordered by date. gsi2 has the same keys as gsi1 (gsi1pk/gsi1sk)
+// but projects only the item's card map, so its projection never has to
+// change. gsi1, which lists the card's attributes one by one, is kept only
+// until gsi2 is serving and is then removed.
+const SpineIndexName = "gsi2"
 
 func archivePK(id domain.ArchiveID) string { return archivePartition + string(id) }
 

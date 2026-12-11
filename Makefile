@@ -1,4 +1,4 @@
-.PHONY: build build-lambda build-derive run test test-integration lint tidy generate docs docs-lint dev-up dev-down dev-setup
+.PHONY: build build-lambda build-derive run test test-integration lint tidy backfill-cards generate docs docs-lint dev-up dev-down dev-setup
 
 build:
 	go build -o bin/api ./cmd/api
@@ -73,6 +73,13 @@ docs-lint:
 
 tidy:
 	go mod tidy
+
+# One-off migration: gives every item written before the card map existed its
+# `card` attribute (internal/store/card.go). Run with credentials that can Scan
+# the production table; the API's own role cannot. Safe to re-run.
+#   make backfill-cards ARGS=-dry-run
+backfill-cards:
+	go run ./cmd/backfill-cards -table archive $(ARGS)
 
 # Start local stand-ins for S3 (MinIO) and DynamoDB (DynamoDB Local).
 dev-up:

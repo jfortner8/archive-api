@@ -48,7 +48,7 @@ func (s *Store) Spine(ctx context.Context, archive domain.ArchiveID, ascending b
 	for {
 		out, err := s.client.Query(ctx, &dynamodb.QueryInput{
 			TableName:              &s.table,
-			IndexName:              aws.String(dynamo.GSI1Name),
+			IndexName:              aws.String(dynamo.SpineIndexName),
 			KeyConditionExpression: aws.String("gsi1pk = :pk"),
 			ExpressionAttributeValues: map[string]types.AttributeValue{
 				":pk": &types.AttributeValueMemberS{Value: dynamo.ItemIndexPK(archive)},
@@ -60,6 +60,9 @@ func (s *Store) Spine(ctx context.Context, archive domain.ArchiveID, ascending b
 			return nil, fmt.Errorf("read spine: %w", err)
 		}
 
+		if err := s.fillMissingCards(ctx, out.Items); err != nil {
+			return nil, err
+		}
 		for _, av := range out.Items {
 			card, err := unmarshalCard(av)
 			if err != nil {
