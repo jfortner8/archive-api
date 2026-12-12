@@ -99,14 +99,17 @@ variable "media_cors_origins" {
     ever reached server-side through the Next proxy), but these uploads skip
     the proxy entirely.
 
-    Both entries are load-bearing: the deployed frontend is the Vercel one, and
-    removing it would break uploads in production while everything else kept
-    working.
+    Every entry is load-bearing. Production is served from the custom domain
+    (dimelo.johnafortner.com) as well as the Vercel one, and the browser sends
+    the Origin of whichever it loaded from: leaving one out breaks uploads
+    there - with nothing in the Vercel or API logs, since the failing PUT goes
+    straight to S3 - while everything else keeps working.
   EOT
   type        = list(string)
   default = [
     "http://localhost:3000",
     "https://archives-ui.vercel.app",
+    "https://dimelo.johnafortner.com",
   ]
 }
 
