@@ -150,6 +150,50 @@ func TestIndexETagSkipsTheBody(t *testing.T) {
 	}
 }
 
+// TestIndexETagChangesOnAnEdit is the regression behind "Still needs review
+// does nothing": the ETag used to be keyed on the archive's version counter
+// and the card count, and item writes bump neither. So clearing needsReview
+// (or retitling, or re-dating) left the ETag alone, the UI's revalidation got
+// a 304, and it kept showing the old card.
+func TestIndexETagChangesOnAnEdit(t *testing.T) {
+	s, data := newTestServer(t)
+	seedGallery(t, data)
+
+	first := do(t, s, "GET", indexPath(), requestOpts{token: ownerToken})
+	etag := first.Header().Get("ETag")
+	flagged := decode[indexResponse](t, first)
+
+	var id string
+	for _, c := range flagged.Data {
+		if c.NeedsReview != nil && *c.NeedsReview {
+			id = c.Id
+		}
+	}
+	if id == "" {
+		t.Fatal("no flagged card in the seeded gallery")
+	}
+
+	patched := do(t, s, "PATCH", itemPath(id), requestOpts{
+		token: ownerToken, body: map[string]any{"needsReview": false},
+	})
+	if patched.Code != http.StatusOK {
+		t.Fatalf("clearing needsReview = %d, body = %s", patched.Code, patched.Body.String())
+	}
+
+	again := do(t, s, "GET", indexPath(), requestOpts{token: ownerToken, ifNoneMatch: etag})
+	if again.Code != http.StatusOK {
+		t.Fatalf("revalidating after an edit = %d, want 200 with the new spine", again.Code)
+	}
+	if again.Header().Get("ETag") == etag {
+		t.Error("the ETag did not change after an edit")
+	}
+	for _, c := range decode[indexResponse](t, again).Data {
+		if c.Id == id && c.NeedsReview != nil {
+			t.Error("the revalidated spine still shows the item as needing review")
+		}
+	}
+}
+
 func TestIndexAppliesTheFilter(t *testing.T) {
 	s, data := newTestServer(t)
 	seedGallery(t, data)
