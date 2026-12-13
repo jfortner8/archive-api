@@ -194,6 +194,11 @@ type Type struct {
 
 	Slots        []Slot         `yaml:"slots" json:"slots"`
 	Attributes   []Attribute    `yaml:"attributes" json:"attributes,omitempty"`
+
+	// CreditRoles are the credit roles that suit this type, in the order a
+	// form offers them - a postcard's sender and recipient, a photo's
+	// photographer. A hint for the form; the API accepts any known role.
+	CreditRoles []string `yaml:"creditRoles" json:"creditRoles,omitempty"`
 	Cover        Cover          `yaml:"cover" json:"cover"`
 	Presentation []Presentation `yaml:"presentation" json:"presentation"`
 

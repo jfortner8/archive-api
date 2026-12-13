@@ -11,7 +11,10 @@ import (
 // typo'd slot reference, an unrenderable cover, or a slot nothing displays
 // fails here rather than at runtime.
 func TestDefaultRegistry(t *testing.T) {
-	want := []string{"cd", "document", "photo", "photo-two-sided", "stack"}
+	want := []string{
+		"cd", "document", "handwritten-note", "invitation", "newspaper-clipping",
+		"photo", "photo-two-sided", "postcard", "scan-3d", "set", "stack",
+	}
 	if got := Default.IDs(); !equalStrings(got, want) {
 		t.Fatalf("type ids = %v, want %v", got, want)
 	}

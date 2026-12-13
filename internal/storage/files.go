@@ -88,6 +88,16 @@ func ExtensionFor(contentType string) string {
 		return ".mp4"
 	case "video/quicktime":
 		return ".mov"
+	case "model/gltf-binary":
+		return ".glb"
+	case "model/gltf+json":
+		return ".gltf"
+	case "model/obj":
+		return ".obj"
+	case "model/stl":
+		return ".stl"
+	case "model/ply":
+		return ".ply"
 	}
 	if exts, err := mime.ExtensionsByType(contentType); err == nil && len(exts) > 0 {
 		return exts[0]

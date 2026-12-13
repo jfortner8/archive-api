@@ -1,0 +1,42 @@
+id: invitation
+version: 1
+label: Invitation
+icon: mail-open
+category: correspondence
+
+# Wedding invitations, birth announcements, party cards. Most are a single
+# card; a folded one adds inside pages. Link the event it announces with the
+# item's event, not an attribute, so it lands on the timeline.
+slots:
+  - id: front
+    label: Front
+    accepts: [image]
+    max: 1
+
+  - id: back
+    label: Back
+    accepts: [image]
+    max: 1
+
+  - id: inside
+    label: Inside pages
+    accepts: [image, pdf]
+    max: 20
+    ordered: true
+
+  - id: voice-memo
+    label: Voice memos
+    accepts: [audio]
+    max: 20
+    ordered: true
+    maxSizeBytes: 104857600
+
+creditRoles: [sender, recipient, creator]
+
+cover:
+  prefer: [front, inside]
+
+presentation:
+  - { primitive: flippable, slots: [front, back] }
+  - { primitive: paged, slots: [inside] }
+  - { primitive: audio, slots: [voice-memo] }

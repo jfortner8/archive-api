@@ -284,6 +284,31 @@ func (f *fakeStore) DeleteFile(ctx context.Context, archive domain.ArchiveID, id
 	return domain.Item{}, store.ErrNotFound
 }
 
+func (f *fakeStore) LabelFile(ctx context.Context, archive domain.ArchiveID, id domain.ItemID, fileID domain.FileID, label string, ifVersion *int64) (domain.Item, error) {
+	item, err := f.GetItem(ctx, archive, id)
+	if err != nil {
+		return domain.Item{}, err
+	}
+	if ifVersion != nil && *ifVersion != item.Version {
+		return domain.Item{}, store.ErrVersionConflict
+	}
+	for idx := range item.Files {
+		if item.Files[idx].ID == fileID {
+			files := append([]domain.File(nil), item.Files...)
+			files[idx].Label = label
+			item.Files = files
+			item.Version++
+			_ = item.Normalize(f.types)
+
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			f.items[archive][id] = item
+			return item, nil
+		}
+	}
+	return domain.Item{}, store.ErrNotFound
+}
+
 func (f *fakeStore) ReorderFiles(ctx context.Context, archive domain.ArchiveID, id domain.ItemID, order []domain.FileID, ifVersion *int64) (domain.Item, error) {
 	item, err := f.GetItem(ctx, archive, id)
 	if err != nil {

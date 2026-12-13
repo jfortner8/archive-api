@@ -75,6 +75,8 @@ func (i *Item) Validate(reg *itemtypes.Registry) error {
 	errs = append(errs, validateFiles(typ, i.Files)...)
 	errs = append(errs, ValidateAttributes(typ.ID, typ.Attributes, i.Attributes)...)
 	errs = append(errs, validateSubjects(i.Subjects)...)
+	errs = append(errs, validateCredits(i.Credits)...)
+	errs = append(errs, validateCustody(i.Custody)...)
 
 	return errs.OrNil()
 }

@@ -1,0 +1,34 @@
+id: newspaper-clipping
+version: 1
+label: Newspaper clipping
+icon: newspaper
+category: documents
+
+# An article, an obituary, a wedding announcement cut out and kept. Often
+# several pieces of one article, so pages rather than a single image.
+slots:
+  - id: page
+    label: Pieces
+    accepts: [image, pdf]
+    max: 50
+    ordered: true
+
+  - id: voice-memo
+    label: Voice memos
+    accepts: [audio]
+    max: 20
+    ordered: true
+    maxSizeBytes: 104857600
+
+attributes:
+  - { id: publication, label: Publication, type: string }
+  - { id: section, label: Page or section, type: string }
+
+creditRoles: [author, publisher, photographer]
+
+cover:
+  prefer: [page]
+
+presentation:
+  - { primitive: paged, slots: [page] }
+  - { primitive: audio, slots: [voice-memo] }

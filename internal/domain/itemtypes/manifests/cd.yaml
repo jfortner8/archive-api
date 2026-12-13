@@ -51,6 +51,8 @@ attributes:
 
 # Falls through in the order a human would: the cover art if we have it, the
 # disc if we only photographed that, a booklet page as a last resort.
+creditRoles: [creator, publisher]
+
 cover:
   prefer: [case-front, disc, booklet]
 

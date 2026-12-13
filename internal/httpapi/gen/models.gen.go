@@ -39,6 +39,16 @@ const (
 	ArchiveLocationConfidenceState        ArchiveLocationConfidence = "state"
 )
 
+// Defines values for CreditRole.
+const (
+	CreditRoleAuthor       CreditRole = "author"
+	CreditRoleCreator      CreditRole = "creator"
+	CreditRolePhotographer CreditRole = "photographer"
+	CreditRolePublisher    CreditRole = "publisher"
+	CreditRoleRecipient    CreditRole = "recipient"
+	CreditRoleSender       CreditRole = "sender"
+)
+
 // Defines values for DateNormalizedDateBandTier.
 const (
 	DateNormalizedDateBandTierCentury  DateNormalizedDateBandTier = "century"
@@ -82,6 +92,16 @@ const (
 	Card  FileVariantName = "card"
 	Full  FileVariantName = "full"
 	Thumb FileVariantName = "thumb"
+)
+
+// Defines values for ItemTypeCreditRoles.
+const (
+	ItemTypeCreditRolesAuthor       ItemTypeCreditRoles = "author"
+	ItemTypeCreditRolesCreator      ItemTypeCreditRoles = "creator"
+	ItemTypeCreditRolesPhotographer ItemTypeCreditRoles = "photographer"
+	ItemTypeCreditRolesPublisher    ItemTypeCreditRoles = "publisher"
+	ItemTypeCreditRolesRecipient    ItemTypeCreditRoles = "recipient"
+	ItemTypeCreditRolesSender       ItemTypeCreditRoles = "sender"
 )
 
 // Defines values for ItemTypeAttributeType.
@@ -283,6 +303,26 @@ type ArchiveMembership struct {
 	Role      Role    `json:"role"`
 }
 
+// Credit Someone connected to an item other than by appearing in it - who took the photograph, who sent the postcard and to whom. `subjectId` links someone in the archive; leave it out for a stranger ("Olan Mills Studio"). `name` is always set, as a copy the client refreshes, like SubjectRef's.
+type Credit struct {
+	Name      string     `json:"name"`
+	Role      CreditRole `json:"role"`
+	SubjectId *string    `json:"subjectId,omitempty"`
+}
+
+// CreditRole defines model for Credit.Role.
+type CreditRole string
+
+// Custody Where the physical original is now and who has it - a different question from where it was made (`location`). Every part is optional; an empty custody is dropped rather than stored. `holderName` is required when `holderSubjectId` is set.
+type Custody struct {
+	HolderName      *string `json:"holderName,omitempty"`
+	HolderSubjectId *string `json:"holderSubjectId,omitempty"`
+
+	// Location Where this particular item was recorded - possibly some way from anything named. Coordinates are optional; in a real archive a location is very often nothing but a label.
+	Location *ArchiveLocation `json:"location,omitempty"`
+	Notes    *string          `json:"notes,omitempty"`
+}
+
 // DateNormalized Server-derived, so clients never parse dates and ordering is a guarantee rather than something each client recomputes. `dateSort` is the midpoint of the span for every kind, so a wide range no longer claims to be as old as its earliest possible day.
 type DateNormalized struct {
 	// DateBandTier Which uncertainty band width to draw, for range and circa alike.
@@ -343,9 +383,12 @@ type FieldError struct {
 
 // File There is deliberately no `order` field: position in the item's `files` array is the order, and the server returns them in display order.
 type File struct {
-	ContentType      string  `json:"contentType"`
-	Height           *int    `json:"height,omitempty"`
-	Id               string  `json:"id"`
+	ContentType string `json:"contentType"`
+	Height      *int   `json:"height,omitempty"`
+	Id          string `json:"id"`
+
+	// Label Which version this file is - "Black & white", "Colour". Mostly for a set's variants.
+	Label            *string `json:"label,omitempty"`
 	OriginalFilename *string `json:"originalFilename,omitempty"`
 
 	// Role The slot this file fills.
@@ -404,6 +447,10 @@ type Item struct {
 	CoverUrl    *string   `json:"coverUrl,omitempty"`
 	CoverWidth  *int      `json:"coverWidth,omitempty"`
 	CreatedAt   time.Time `json:"createdAt"`
+	Credits     *[]Credit `json:"credits,omitempty"`
+
+	// Custody Where the physical original is now and who has it - a different question from where it was made (`location`). Every part is optional; an empty custody is dropped rather than stored. `holderName` is required when `holderSubjectId` is set.
+	Custody *Custody `json:"custody,omitempty"`
 
 	// Date When something happened, which is very often not a single known day.
 	//
@@ -431,6 +478,9 @@ type Item struct {
 	TypeId      string       `json:"typeId"`
 	TypeVersion int          `json:"typeVersion"`
 	UpdatedAt   time.Time    `json:"updatedAt"`
+
+	// VariantLabels The distinct labels on this item's files, in file order. Lets a client offer every label already in use from the index alone.
+	VariantLabels *[]string `json:"variantLabels,omitempty"`
 }
 
 // ItemCard What the gallery, map and timeline need, and exactly what the secondary index carries - so one query serves all three without reading whole items.
@@ -447,6 +497,10 @@ type ItemCard struct {
 	CoverUrl    *string   `json:"coverUrl,omitempty"`
 	CoverWidth  *int      `json:"coverWidth,omitempty"`
 	CreatedAt   time.Time `json:"createdAt"`
+	Credits     *[]Credit `json:"credits,omitempty"`
+
+	// Custody Where the physical original is now and who has it - a different question from where it was made (`location`). Every part is optional; an empty custody is dropped rather than stored. `holderName` is required when `holderSubjectId` is set.
+	Custody *Custody `json:"custody,omitempty"`
 
 	// Date When something happened, which is very often not a single known day.
 	//
@@ -472,11 +526,18 @@ type ItemCard struct {
 	TypeId      string       `json:"typeId"`
 	TypeVersion int          `json:"typeVersion"`
 	UpdatedAt   time.Time    `json:"updatedAt"`
+
+	// VariantLabels The distinct labels on this item's files, in file order. Lets a client offer every label already in use from the index alone.
+	VariantLabels *[]string `json:"variantLabels,omitempty"`
 }
 
 // ItemCreate defines model for ItemCreate.
 type ItemCreate struct {
 	Attributes *map[string]interface{} `json:"attributes,omitempty"`
+	Credits    *[]Credit               `json:"credits,omitempty"`
+
+	// Custody Where the physical original is now and who has it - a different question from where it was made (`location`). Every part is optional; an empty custody is dropped rather than stored. `holderName` is required when `holderSubjectId` is set.
+	Custody *Custody `json:"custody,omitempty"`
 
 	// Date When something happened, which is very often not a single known day.
 	//
@@ -502,6 +563,10 @@ type ItemCreate struct {
 type ItemPatch struct {
 	Attributes  *map[string]interface{} `json:"attributes"`
 	CoverFileId *string                 `json:"coverFileId"`
+	Credits     *[]Credit               `json:"credits"`
+
+	// Custody Send `null` to clear custody.
+	Custody *Custody `json:"custody,omitempty"`
 
 	// Date Send `null` to clear the date.
 	Date *ArchiveDate `json:"date,omitempty"`
@@ -525,6 +590,9 @@ type ItemType struct {
 	Cover      struct {
 		Prefer []string `json:"prefer"`
 	} `json:"cover"`
+
+	// CreditRoles The credit roles that suit this type, in the order a form should offer them. A hint, not a rule - the API accepts any role.
+	CreditRoles  *[]ItemTypeCreditRoles `json:"creditRoles,omitempty"`
 	Icon         *string                `json:"icon,omitempty"`
 	Id           string                 `json:"id"`
 	Label        string                 `json:"label"`
@@ -532,6 +600,9 @@ type ItemType struct {
 	Slots        []ItemTypeSlot         `json:"slots"`
 	Version      int                    `json:"version"`
 }
+
+// ItemTypeCreditRoles defines model for ItemType.CreditRoles.
+type ItemTypeCreditRoles string
 
 // ItemTypeAttribute defines model for ItemTypeAttribute.
 type ItemTypeAttribute struct {
@@ -1069,9 +1140,12 @@ type PatchItemParams struct {
 
 // AttachFileJSONBody defines parameters for AttachFile.
 type AttachFileJSONBody struct {
-	ContentType      string  `json:"contentType"`
-	FileId           string  `json:"fileId"`
-	Key              string  `json:"key"`
+	ContentType string `json:"contentType"`
+	FileId      string `json:"fileId"`
+	Key         string `json:"key"`
+
+	// Label Which version this file is, e.g. "Black & white". Mostly for a set's variants.
+	Label            *string `json:"label,omitempty"`
 	OriginalFilename *string `json:"originalFilename,omitempty"`
 	Role             string  `json:"role"`
 	SizeBytes        *int64  `json:"sizeBytes,omitempty"`
@@ -1090,6 +1164,17 @@ type ReorderFilesParams struct {
 
 // DeleteFileParams defines parameters for DeleteFile.
 type DeleteFileParams struct {
+	// IfMatch The `ETag` last seen. If the record has changed since, the write is refused with `412` rather than overwriting someone else's edit.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// PatchFileJSONBody defines parameters for PatchFile.
+type PatchFileJSONBody struct {
+	Label *string `json:"label"`
+}
+
+// PatchFileParams defines parameters for PatchFile.
+type PatchFileParams struct {
 	// IfMatch The `ETag` last seen. If the record has changed since, the write is refused with `412` rather than overwriting someone else's edit.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
@@ -1156,6 +1241,9 @@ type AttachFileJSONRequestBody AttachFileJSONBody
 
 // ReorderFilesJSONRequestBody defines body for ReorderFiles for application/json ContentType.
 type ReorderFilesJSONRequestBody ReorderFilesJSONBody
+
+// PatchFileJSONRequestBody defines body for PatchFile for application/json ContentType.
+type PatchFileJSONRequestBody PatchFileJSONBody
 
 // CreateUploadUrlJSONRequestBody defines body for CreateUploadUrl for application/json ContentType.
 type CreateUploadUrlJSONRequestBody CreateUploadUrlJSONBody

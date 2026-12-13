@@ -500,6 +500,10 @@ paths:
                 contentType: { type: string }
                 sizeBytes: { type: integer, format: int64, minimum: 0 }
                 originalFilename: { type: string, maxLength: 512 }
+                label:
+                  type: string
+                  maxLength: 100
+                  description: Which version this file is, e.g. "Black & white". Mostly for a set's variants.
       responses:
         "200":
           description: The item, with the file attached.
@@ -563,6 +567,38 @@ paths:
         in: path
         required: true
         schema: { type: string }
+    patch:
+      operationId: patchFile
+      tags: [files]
+      summary: Change a file's label
+      description: >
+        A file's bytes never change - replacing one is delete plus upload. Its
+        label (which version it is, in a set) can. Send `null` or "" to clear.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [label]
+              properties:
+                label: { type: string, nullable: true, maxLength: 100 }
+      responses:
+        "200":
+          description: The item, with the file relabelled.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
     delete:
       operationId: deleteFile
       tags: [files]
@@ -1423,6 +1459,37 @@ components:
         kind: { type: string }
         name: { type: string }
 
+    Credit:
+      type: object
+      additionalProperties: false
+      required: [role, name]
+      description: >
+        Someone connected to an item other than by appearing in it - who took
+        the photograph, who sent the postcard and to whom. `subjectId` links
+        someone in the archive; leave it out for a stranger ("Olan Mills
+        Studio"). `name` is always set, as a copy the client refreshes, like
+        SubjectRef's.
+      properties:
+        role:
+          type: string
+          enum: [photographer, creator, author, sender, recipient, publisher]
+        subjectId: { type: string }
+        name: { type: string, minLength: 1 }
+
+    Custody:
+      type: object
+      additionalProperties: false
+      description: >
+        Where the physical original is now and who has it - a different
+        question from where it was made (`location`). Every part is optional;
+        an empty custody is dropped rather than stored. `holderName` is
+        required when `holderSubjectId` is set.
+      properties:
+        holderSubjectId: { type: string }
+        holderName: { type: string }
+        location: { $ref: "#/components/schemas/ArchiveLocation" }
+        notes: { type: string }
+
     File:
       type: object
       additionalProperties: false
@@ -1436,6 +1503,9 @@ components:
         contentType: { type: string }
         sizeBytes: { type: integer, format: int64 }
         originalFilename: { type: string }
+        label:
+          type: string
+          description: Which version this file is - "Black & white", "Colour". Mostly for a set's variants.
         width: { type: integer, description: Zero until derivatives are generated. }
         height: { type: integer }
         status:
@@ -1494,6 +1564,10 @@ components:
         subjects:
           type: array
           items: { $ref: "#/components/schemas/SubjectRef" }
+        credits:
+          type: array
+          items: { $ref: "#/components/schemas/Credit" }
+        custody: { $ref: "#/components/schemas/Custody" }
         capabilities:
           type: array
           description: Media families this item actually holds, not what its type permits.
@@ -1515,6 +1589,13 @@ components:
         coverWidth: { type: integer }
         coverHeight: { type: integer }
         fileCount: { type: integer }
+        variantLabels:
+          type: array
+          readOnly: true
+          description: >
+            The distinct labels on this item's files, in file order. Lets a
+            client offer every label already in use from the index alone.
+          items: { type: string }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -1554,6 +1635,10 @@ components:
         subjects:
           type: array
           items: { $ref: "#/components/schemas/SubjectRef" }
+        credits:
+          type: array
+          items: { $ref: "#/components/schemas/Credit" }
+        custody: { $ref: "#/components/schemas/Custody" }
         attributes:
           type: object
           additionalProperties: true
@@ -1583,6 +1668,13 @@ components:
           type: array
           nullable: true
           items: { $ref: "#/components/schemas/SubjectRef" }
+        credits:
+          type: array
+          nullable: true
+          items: { $ref: "#/components/schemas/Credit" }
+        custody:
+          allOf: [{ $ref: "#/components/schemas/Custody" }]
+          description: Send `null` to clear custody.
         attributes:
           type: object
           nullable: true
@@ -1608,6 +1700,14 @@ components:
         attributes:
           type: array
           items: { $ref: "#/components/schemas/ItemTypeAttribute" }
+        creditRoles:
+          type: array
+          description: >
+            The credit roles that suit this type, in the order a form should
+            offer them. A hint, not a rule - the API accepts any role.
+          items:
+            type: string
+            enum: [photographer, creator, author, sender, recipient, publisher]
         cover:
           type: object
           additionalProperties: false

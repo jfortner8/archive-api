@@ -24,6 +24,8 @@ slots:
     ordered: true
     maxSizeBytes: 104857600
 
+creditRoles: [photographer]
+
 cover:
   prefer: [front, back]
 

@@ -1,0 +1,30 @@
+id: handwritten-note
+version: 1
+label: Handwritten note
+icon: pen-line
+category: correspondence
+
+# Letters, recipe cards, notes in the margin of a life. Pages, because a
+# letter rarely fits on one side.
+slots:
+  - id: page
+    label: Pages
+    accepts: [image, pdf]
+    max: 100
+    ordered: true
+
+  - id: voice-memo
+    label: Voice memos
+    accepts: [audio]
+    max: 20
+    ordered: true
+    maxSizeBytes: 104857600
+
+creditRoles: [author, sender, recipient]
+
+cover:
+  prefer: [page]
+
+presentation:
+  - { primitive: paged, slots: [page] }
+  - { primitive: audio, slots: [voice-memo] }
