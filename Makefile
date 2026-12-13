@@ -113,6 +113,6 @@ dev-setup:
 			AttributeName=pk,KeyType=HASH \
 			AttributeName=sk,KeyType=RANGE \
 		--global-secondary-indexes \
-			'[{"IndexName":"gsi1","KeySchema":[{"AttributeName":"gsi1pk","KeyType":"HASH"},{"AttributeName":"gsi1sk","KeyType":"RANGE"}],"Projection":{"ProjectionType":"ALL"}}]' \
+			'[{"IndexName":"gsi2","KeySchema":[{"AttributeName":"gsi1pk","KeyType":"HASH"},{"AttributeName":"gsi1sk","KeyType":"RANGE"}],"Projection":{"ProjectionType":"INCLUDE","NonKeyAttributes":["card"]}}]' \
 		--billing-mode PAY_PER_REQUEST \
 		--endpoint-url http://dynamodb-local:8000 || true

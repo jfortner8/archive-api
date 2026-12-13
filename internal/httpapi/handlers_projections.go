@@ -71,15 +71,15 @@ func (s *Server) getItemIndex(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	// The archive's own version plus the filter identifies this response
-	// exactly, so a client that already holds it gets a 304 with no body.
-	// That matters here more than anywhere: the timeline and the map both
-	// fetch the whole spine on every mount.
-	archive, err := s.Store.GetArchive(r.Context(), member.ArchiveID)
-	if err != nil {
-		return err
-	}
-	etag := spineETag(archive.Version, filter.Hash(), ascending, withCovers, len(cards))
+	// The cards themselves identify this response, so a client that already
+	// holds it gets a 304 with no body. That matters here more than anywhere:
+	// the timeline and the map both fetch the whole spine on every mount.
+	//
+	// Every write bumps an item's version, so hashing each card's id and
+	// version catches edits that leave the count alone - a retitle, a
+	// re-date, clearing needsReview. The archive's own version counter is
+	// not bumped by item writes, so it could not be the key on its own.
+	etag := spineETag(cards, filter.Hash(), ascending, withCovers)
 	w.Header().Set("ETag", etag)
 	if r.Header.Get("If-None-Match") == etag {
 		w.WriteHeader(http.StatusNotModified)
@@ -216,9 +216,13 @@ func splitComma(raw string) []string {
 	return out
 }
 
-func spineETag(version int64, filterHash string, ascending, covers bool, count int) string {
-	sum := sha256.Sum256([]byte(fmt.Sprintf("%d|%s|%t|%t|%d", version, filterHash, ascending, covers, count)))
-	return `W/"` + hex.EncodeToString(sum[:])[:16] + `"`
+func spineETag(cards []domain.ItemCard, filterHash string, ascending, covers bool) string {
+	h := sha256.New()
+	fmt.Fprintf(h, "%s|%t|%t|%d", filterHash, ascending, covers, len(cards))
+	for i := range cards {
+		fmt.Fprintf(h, "|%s:%d", cards[i].ID, cards[i].Version)
+	}
+	return `W/"` + hex.EncodeToString(h.Sum(nil))[:16] + `"`
 }
 
 // asFieldError unwraps a domain.FieldError without pulling errors.As into
