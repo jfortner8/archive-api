@@ -1689,6 +1689,12 @@ components:
             What appears on a caption and a tree node. Separate from the name
             parts, because an archive is full of subjects whose full name
             nobody knows.
+        nickname:
+          type: string
+          description: >
+            What the family actually calls them - "Bubba", "Mimi". Clients show
+            it in place of displayName when it is set, and show both on a
+            profile.
         givenNames: { type: string }
         familyName: { type: string }
         aliases:
@@ -1719,6 +1725,7 @@ components:
       properties:
         kind: { type: string }
         displayName: { type: string, minLength: 1, maxLength: 300 }
+        nickname: { type: string, maxLength: 300 }
         givenNames: { type: string }
         familyName: { type: string }
         aliases:
@@ -1738,6 +1745,7 @@ components:
       description: Absent fields are left alone; fields sent as `null` are cleared.
       properties:
         displayName: { type: string, minLength: 1, maxLength: 300 }
+        nickname: { type: string, maxLength: 300, nullable: true }
         givenNames: { type: string, nullable: true }
         familyName: { type: string, nullable: true }
         aliases:
