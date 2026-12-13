@@ -302,8 +302,8 @@ func (f Filter) matchesDate(card *ItemCard) bool {
 	return true
 }
 
-// matchesText is a case-insensitive substring search over title, tags and
-// subject names. Not relevance ranking, stemming or typo tolerance - at a few
+// matchesText is a case-insensitive substring search over title, tags,
+// subject and credit names, and who holds the original. Not relevance ranking, stemming or typo tolerance - at a few
 // thousand items this finds what you meant far more often than it misses, and
 // anything better means an index this project does not need yet.
 func (f Filter) matchesText(card *ItemCard) bool {
@@ -324,6 +324,14 @@ func (f Filter) matchesText(card *ItemCard) bool {
 		if strings.Contains(strings.ToLower(s.Name), needle) {
 			return true
 		}
+	}
+	for _, c := range card.Credits {
+		if strings.Contains(strings.ToLower(c.Name), needle) {
+			return true
+		}
+	}
+	if card.Custody != nil && strings.Contains(strings.ToLower(card.Custody.HolderName), needle) {
+		return true
 	}
 	return false
 }

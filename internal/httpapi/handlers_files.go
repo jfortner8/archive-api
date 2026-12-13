@@ -3,8 +3,10 @@ package httpapi
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/jfortner8/archive-api/internal/domain"
@@ -117,6 +119,7 @@ func (s *Server) attachFile(w http.ResponseWriter, r *http.Request) error {
 		ContentType      string `json:"contentType"`
 		SizeBytes        int64  `json:"sizeBytes,omitempty"`
 		OriginalFilename string `json:"originalFilename,omitempty"`
+		Label            string `json:"label,omitempty"`
 	}
 	if err := readJSON(r, &body); err != nil {
 		return err
@@ -140,6 +143,7 @@ func (s *Server) attachFile(w http.ResponseWriter, r *http.Request) error {
 		ContentType:      body.ContentType,
 		SizeBytes:        body.SizeBytes,
 		OriginalFilename: body.OriginalFilename,
+		Label:            strings.TrimSpace(body.Label),
 		Status:           domain.FileStatusReady,
 	})
 	if err != nil {
@@ -187,6 +191,43 @@ func (s *Server) reorderFiles(w http.ResponseWriter, r *http.Request) error {
 func isReorderComplaint(err error) bool {
 	msg := err.Error()
 	return hasPrefix(msg, "reorder ")
+}
+
+// patchFile changes a file's own metadata - today only its label. Its
+// bytes never change; replacing a file is delete plus upload.
+func (s *Server) patchFile(w http.ResponseWriter, r *http.Request) error {
+	member, _ := memberFrom(r.Context())
+
+	ifVersion, err := parseIfMatch(r)
+	if err != nil {
+		return err
+	}
+
+	raw := map[string]json.RawMessage{}
+	if err := readJSON(r, &raw); err != nil {
+		return err
+	}
+	value, ok := raw["label"]
+	if !ok || len(raw) != 1 {
+		return errBadRequest("send exactly one field, label")
+	}
+	var label string
+	if string(value) != "null" {
+		if err := json.Unmarshal(value, &label); err != nil {
+			return errBadRequest("label is not valid")
+		}
+	}
+	label = strings.TrimSpace(label)
+	if len(label) > 100 {
+		return errBadRequest("label is longer than 100 characters")
+	}
+
+	item, err := s.Store.LabelFile(r.Context(), member.ArchiveID, domain.ItemID(r.PathValue("itemId")),
+		domain.FileID(r.PathValue("fileId")), label, ifVersion)
+	if err != nil {
+		return err
+	}
+	return s.writeItem(w, r, http.StatusOK, item)
 }
 
 func (s *Server) deleteFile(w http.ResponseWriter, r *http.Request) error {

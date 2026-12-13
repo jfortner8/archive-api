@@ -58,6 +58,8 @@ func toGenItem(item domain.Item, urls fileURLs) gen.Item {
 		PlaceId:        card.PlaceId,
 		Tags:           card.Tags,
 		Subjects:       card.Subjects,
+		Credits:        card.Credits,
+		Custody:        card.Custody,
 		Capabilities:   card.Capabilities,
 		CoverFileId:    card.CoverFileId,
 		CoverPinned:    card.CoverPinned,
@@ -66,6 +68,7 @@ func toGenItem(item domain.Item, urls fileURLs) gen.Item {
 		CoverWidth:     card.CoverWidth,
 		CoverHeight:    card.CoverHeight,
 		FileCount:      card.FileCount,
+		VariantLabels:  card.VariantLabels,
 		CreatedAt:      card.CreatedAt,
 		UpdatedAt:      card.UpdatedAt,
 		Notes:          optional(item.Notes),
@@ -107,6 +110,8 @@ func toGenCard(card domain.ItemCard, urls fileURLs) gen.ItemCard {
 		PlaceId:        optional(string(card.PlaceID)),
 		Tags:           tags,
 		Subjects:       subjects,
+		Credits:        toGenCredits(card.Credits),
+		Custody:        toGenCustody(card.Custody),
 		Capabilities:   capabilities,
 		CoverFileId:    optional(string(card.CoverFileID)),
 		CoverWidth:     optional(card.CoverWidth),
@@ -114,6 +119,9 @@ func toGenCard(card domain.ItemCard, urls fileURLs) gen.ItemCard {
 		FileCount:      card.FileCount,
 		CreatedAt:      card.CreatedAt,
 		UpdatedAt:      card.UpdatedAt,
+	}
+	if len(card.VariantLabels) > 0 {
+		out.VariantLabels = ptr(card.VariantLabels)
 	}
 	if card.CoverPinned {
 		out.CoverPinned = ptr(true)
@@ -134,6 +142,7 @@ func toGenFile(f domain.File, urls fileURLs) gen.File {
 		ContentType:      f.ContentType,
 		SizeBytes:        f.SizeBytes,
 		OriginalFilename: optional(f.OriginalFilename),
+		Label:            optional(f.Label),
 		Width:            optional(f.Width),
 		Height:           optional(f.Height),
 		Status:           gen.FileStatus(f.Status),
@@ -249,6 +258,71 @@ func fromGenLocation(l *gen.ArchiveLocation) *domain.Location {
 	return out
 }
 
+func fromGenCredits(credits *[]gen.Credit) []domain.Credit {
+	if credits == nil {
+		return nil
+	}
+	out := make([]domain.Credit, 0, len(*credits))
+	for _, c := range *credits {
+		credit := domain.Credit{Role: domain.CreditRole(c.Role), Name: c.Name}
+		if c.SubjectId != nil {
+			credit.SubjectID = domain.SubjectID(*c.SubjectId)
+		}
+		out = append(out, credit)
+	}
+	return out
+}
+
+// fromGenCustody returns nil for a custody with nothing in it, so an empty
+// object clears rather than storing an empty shell.
+func fromGenCustody(c *gen.Custody) *domain.Custody {
+	if c == nil {
+		return nil
+	}
+	out := &domain.Custody{Location: fromGenLocation(c.Location)}
+	if out.Location != nil && out.Location.Label == "" {
+		out.Location = nil
+	}
+	if c.HolderSubjectId != nil {
+		out.HolderSubjectID = domain.SubjectID(*c.HolderSubjectId)
+	}
+	if c.HolderName != nil {
+		out.HolderName = *c.HolderName
+	}
+	if c.Notes != nil {
+		out.Notes = *c.Notes
+	}
+	if out.IsEmpty() {
+		return nil
+	}
+	return out
+}
+
+func toGenCredits(credits []domain.Credit) *[]gen.Credit {
+	if len(credits) == 0 {
+		return nil
+	}
+	out := make([]gen.Credit, 0, len(credits))
+	for _, c := range credits {
+		out = append(out, gen.Credit{
+			Role: gen.CreditRole(c.Role), Name: c.Name, SubjectId: optional(string(c.SubjectID)),
+		})
+	}
+	return &out
+}
+
+func toGenCustody(c *domain.Custody) *gen.Custody {
+	if c == nil {
+		return nil
+	}
+	return &gen.Custody{
+		HolderSubjectId: optional(string(c.HolderSubjectID)),
+		HolderName:      optional(c.HolderName),
+		Location:        toGenLocation(c.Location),
+		Notes:           optional(c.Notes),
+	}
+}
+
 func fromGenSubjects(refs *[]gen.SubjectRef) []domain.SubjectRef {
 	if refs == nil {
 		return nil
@@ -327,6 +401,13 @@ func toGenItemType(t *itemtypes.Type) gen.ItemType {
 		Presentation: presentation,
 	}
 	out.Cover.Prefer = t.Cover.Prefer
+	if len(t.CreditRoles) > 0 {
+		roles := make([]gen.ItemTypeCreditRoles, 0, len(t.CreditRoles))
+		for _, r := range t.CreditRoles {
+			roles = append(roles, gen.ItemTypeCreditRoles(r))
+		}
+		out.CreditRoles = &roles
+	}
 
 	if len(t.Attributes) > 0 {
 		attrs := make([]gen.ItemTypeAttribute, 0, len(t.Attributes))

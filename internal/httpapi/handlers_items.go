@@ -95,6 +95,8 @@ func (s *Server) createItem(w http.ResponseWriter, r *http.Request) error {
 			Date:      fromGenDate(body.Date),
 			Location:  fromGenLocation(body.Location),
 			Subjects:  fromGenSubjects(body.Subjects),
+			Credits:   fromGenCredits(body.Credits),
+			Custody:   fromGenCustody(body.Custody),
 		},
 	}
 	if body.PlaceId != nil {
@@ -131,7 +133,7 @@ func (s *Server) createItem(w http.ResponseWriter, r *http.Request) error {
 // to remove a date once set.
 var patchFields = map[string]bool{
 	"title": true, "date": true, "location": true, "placeId": true,
-	"notes": true, "tags": true, "subjects": true, "attributes": true,
+	"notes": true, "tags": true, "subjects": true, "credits": true, "custody": true, "attributes": true,
 	"coverFileId": true, "needsReview": true,
 }
 
@@ -249,6 +251,29 @@ func buildPatch(raw map[string]json.RawMessage) (domain.ItemPatch, error) {
 		return patch, err
 	} else if present {
 		patch.Subjects = domain.SetTo(fromGenSubjects(&subjects))
+	}
+
+	var credits []gen.Credit
+	if present, err := decode("credits", &credits); err != nil {
+		return patch, err
+	} else if present {
+		patch.Credits = domain.SetTo(fromGenCredits(&credits))
+	}
+
+	if value, ok := raw["custody"]; ok {
+		var custody gen.Custody
+		if string(value) != "null" {
+			if err := json.Unmarshal(value, &custody); err != nil {
+				return patch, errBadRequest("custody is not valid")
+			}
+		}
+		// Null and an empty object both clear: there is no custody worth
+		// keeping with nothing in it.
+		if c := fromGenCustody(&custody); c != nil {
+			patch.Custody = domain.SetTo(*c)
+		} else {
+			patch.Custody = domain.Clear[domain.Custody]()
+		}
 	}
 
 	var attributes map[string]any

@@ -1,0 +1,39 @@
+id: postcard
+version: 1
+label: Postcard
+icon: mail
+category: correspondence
+
+# A picture on one side and a message on the other - and the message side is
+# usually the valuable one: a postmark that dates it, a name, a few lines of
+# someone's handwriting.
+slots:
+  - id: front
+    label: Picture side
+    accepts: [image]
+    max: 1
+
+  - id: back
+    label: Message side
+    accepts: [image]
+    max: 1
+
+  - id: voice-memo
+    label: Voice memos
+    accepts: [audio]
+    max: 20
+    ordered: true
+    maxSizeBytes: 104857600
+
+attributes:
+  - { id: postmark-date, label: Postmark date, type: string }
+  - { id: postmark-place, label: Postmark place, type: string }
+
+creditRoles: [sender, recipient, publisher, photographer]
+
+cover:
+  prefer: [front, back]
+
+presentation:
+  - { primitive: flippable, slots: [front, back] }
+  - { primitive: audio, slots: [voice-memo] }

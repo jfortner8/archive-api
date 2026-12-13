@@ -443,8 +443,8 @@ func TestItemTypesAreServedAndCacheable(t *testing.T) {
 	body := decode[struct {
 		Data []gen.ItemType `json:"data"`
 	}](t, rec)
-	if len(body.Data) != 5 {
-		t.Fatalf("type count = %d, want 5", len(body.Data))
+	if len(body.Data) != 11 {
+		t.Fatalf("type count = %d, want 11", len(body.Data))
 	}
 
 	// The CD is the type that proves the mechanism: several kinds of media,
@@ -513,5 +513,62 @@ func TestSubjectNicknameRoundTrips(t *testing.T) {
 	}
 	if cleared.DisplayName != "Margaret Ellen Hale" {
 		t.Errorf("displayName = %q, want it untouched", cleared.DisplayName)
+	}
+}
+
+// TestCreditsCustodyAndLabelsRoundTrip: credits and custody are set on
+// create, cleared by patch, and a file's label is set through its own PATCH
+// and surfaces on the card for autocomplete.
+func TestCreditsCustodyAndLabelsRoundTrip(t *testing.T) {
+	s, data := newTestServer(t)
+
+	created := decode[gen.Item](t, do(t, s, "POST", itemsPath(), requestOpts{
+		token: ownerToken,
+		body: map[string]any{
+			"typeId": "postcard", "title": "Greetings from Asheville",
+			"credits": []map[string]any{
+				{"role": "sender", "subjectId": "sub_mimi", "name": "Mimi"},
+				{"role": "recipient", "name": "Mrs. R. Hale"},
+			},
+			"custody": map[string]any{"holderName": "Aunt Bea", "location": map[string]any{"label": "Knoxville, TN"}},
+		},
+	}))
+	if created.Credits == nil || len(*created.Credits) != 2 || (*created.Credits)[0].Name != "Mimi" {
+		t.Fatalf("credits = %+v", created.Credits)
+	}
+	if created.Custody == nil || *created.Custody.HolderName != "Aunt Bea" || created.Custody.Location.Label != "Knoxville, TN" {
+		t.Fatalf("custody = %+v", created.Custody)
+	}
+
+	bad := do(t, s, "POST", itemsPath(), requestOpts{
+		token: ownerToken,
+		body:  map[string]any{"typeId": "photo", "title": "x", "credits": []map[string]any{{"role": "muse", "name": "x"}}},
+	})
+	if bad.Code != http.StatusBadRequest && bad.Code != http.StatusUnprocessableEntity {
+		t.Errorf("unknown credit role = %d, want 400 or 422", bad.Code)
+	}
+
+	cleared := decode[gen.Item](t, do(t, s, "PATCH", itemPath(created.Id), requestOpts{
+		token: ownerToken, body: map[string]any{"credits": nil, "custody": nil},
+	}))
+	if cleared.Credits != nil || cleared.Custody != nil {
+		t.Errorf("after clearing: credits = %+v, custody = %+v", cleared.Credits, cleared.Custody)
+	}
+
+	set := data.seedItem(testArchive, domain.Item{ItemCard: domain.ItemCard{TypeID: "set", TypeVersion: 1, Title: "Pier"},
+		Files: []domain.File{{ID: "fil_bw", Role: "variant", Key: "k", ContentType: "image/jpeg", Status: domain.FileStatusReady}}})
+	labelled := decode[gen.Item](t, do(t, s, "PATCH", itemPath(string(set.ID))+"/files/fil_bw", requestOpts{
+		token: ownerToken, body: map[string]any{"label": " Black & white "},
+	}))
+	if labelled.Files[0].Label == nil || *labelled.Files[0].Label != "Black & white" {
+		t.Errorf("file label = %v", labelled.Files[0].Label)
+	}
+	if labelled.VariantLabels == nil || (*labelled.VariantLabels)[0] != "Black & white" {
+		t.Errorf("variantLabels = %v", labelled.VariantLabels)
+	}
+	if rec := do(t, s, "PATCH", itemPath(string(set.ID))+"/files/fil_bw", requestOpts{
+		token: ownerToken, body: map[string]any{"label": "x", "role": "photo"},
+	}); rec.Code != http.StatusBadRequest {
+		t.Errorf("patching a file's role = %d, want 400", rec.Code)
 	}
 }

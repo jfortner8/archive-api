@@ -29,6 +29,7 @@ type itemStore interface {
 	AppendFile(ctx context.Context, archive domain.ArchiveID, id domain.ItemID, file domain.File) (domain.Item, error)
 	DeleteFile(ctx context.Context, archive domain.ArchiveID, id domain.ItemID, fileID domain.FileID, ifVersion *int64) (domain.Item, error)
 	ReorderFiles(ctx context.Context, archive domain.ArchiveID, id domain.ItemID, order []domain.FileID, ifVersion *int64) (domain.Item, error)
+	LabelFile(ctx context.Context, archive domain.ArchiveID, id domain.ItemID, fileID domain.FileID, label string, ifVersion *int64) (domain.Item, error)
 }
 
 type subjectStore interface {
@@ -128,6 +129,7 @@ func (s *Server) v1Routes() []route {
 		{"POST", "/v1/archives/{archiveId}/items/{itemId}/upload-url", s.createUploadURL, true},
 		{"POST", "/v1/archives/{archiveId}/items/{itemId}/files", s.attachFile, true},
 		{"PUT", "/v1/archives/{archiveId}/items/{itemId}/files/order", s.reorderFiles, true},
+		{"PATCH", "/v1/archives/{archiveId}/items/{itemId}/files/{fileId}", s.patchFile, true},
 		{"DELETE", "/v1/archives/{archiveId}/items/{itemId}/files/{fileId}", s.deleteFile, true},
 
 		{"GET", "/v1/archives/{archiveId}/subjects", s.listSubjects, true},

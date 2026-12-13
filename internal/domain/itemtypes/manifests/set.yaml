@@ -1,0 +1,32 @@
+id: set
+version: 1
+label: Set of versions
+icon: layers-3
+category: photos
+
+# Several versions of what is really one picture - the colour print and the
+# black-and-white, the original and the retouched copy, three crops of one
+# negative. One item, so it is catalogued once; each file carries a label
+# saying which version it is.
+slots:
+  - id: variant
+    label: Versions
+    accepts: [image]
+    max: 50
+    ordered: true
+
+  - id: voice-memo
+    label: Voice memos
+    accepts: [audio]
+    max: 20
+    ordered: true
+    maxSizeBytes: 104857600
+
+creditRoles: [photographer]
+
+cover:
+  prefer: [variant]
+
+presentation:
+  - { primitive: stack, slots: [variant] }
+  - { primitive: audio, slots: [voice-memo] }

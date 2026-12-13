@@ -41,6 +41,10 @@ type File struct {
 	// filename into a key invites traversal and silent collisions.
 	OriginalFilename string `json:"originalFilename,omitempty" dynamodbav:"originalFilename,omitempty"`
 
+	// Label says which version this file is - "Black & white", "Colour",
+	// "Retouched". Mostly for a set's variants, but any file may carry one.
+	Label string `json:"label,omitempty" dynamodbav:"label,omitempty"`
+
 	// Width and Height are filled in by the derivative pipeline. Until then
 	// they are zero, which the client must tolerate - it is why every image
 	// currently uses `fill` and gets no layout-shift protection.
@@ -125,6 +129,15 @@ type ItemCard struct {
 	Tags     []string     `json:"tags" dynamodbav:"tags"`
 	Subjects []SubjectRef `json:"subjects" dynamodbav:"subjects"`
 
+	// Credits are the people connected to the item other than by appearing
+	// in it - photographer, sender, recipient. On the card so a person's
+	// profile can list "photos they took" from the spine alone.
+	Credits []Credit `json:"credits,omitempty" dynamodbav:"credits,omitempty"`
+
+	// Custody is where the physical original is and who holds it. On the card
+	// for the same reason: "everything Aunt Bea has" is a spine filter.
+	Custody *Custody `json:"custody,omitempty" dynamodbav:"custody,omitempty"`
+
 	// Capabilities are the media families this item ACTUALLY holds, not what
 	// its type permits - so "everything with audio" means items you can
 	// really listen to, not every CD including the ones that are just
@@ -149,6 +162,11 @@ type ItemCard struct {
 	CoverHeight      int    `json:"coverHeight,omitempty" dynamodbav:"coverH,omitempty"`
 
 	FileCount int `json:"fileCount" dynamodbav:"fileCount"`
+
+	// VariantLabels are the distinct file labels, in file order. Derived. On
+	// the card so a client can offer every label already in use without
+	// reading each item's files.
+	VariantLabels []string `json:"variantLabels,omitempty" dynamodbav:"variantLabels,omitempty"`
 
 	// NeedsReview marks an item that exists but has not been catalogued yet -
 	// typically one of a batch uploaded with nothing but a filename. It is a
@@ -331,9 +349,22 @@ func (i *Item) Normalize(reg *itemtypes.Registry) error {
 	}
 
 	i.Location.Normalize()
+	if i.Custody.IsEmpty() {
+		i.Custody = nil
+	} else {
+		i.Custody.Location.Normalize()
+	}
 	i.deriveCapabilities()
 	i.deriveCover(reg)
 	i.FileCount = len(i.Files)
+	i.VariantLabels = nil
+	seenLabel := map[string]bool{}
+	for _, f := range i.Files {
+		if f.Label != "" && !seenLabel[f.Label] {
+			seenLabel[f.Label] = true
+			i.VariantLabels = append(i.VariantLabels, f.Label)
+		}
+	}
 
 	// Nil slices marshal to DynamoDB NULL and come back as nil, which then
 	// serializes to JSON `null` where the client expects `[]`. Normalizing

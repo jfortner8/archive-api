@@ -1,0 +1,37 @@
+id: scan-3d
+version: 1
+label: 3D scan
+icon: box
+category: objects
+
+# A scanned object - a trophy, a christening cup, a carving. The model itself
+# can't be a gallery thumbnail, so photos of the object carry the cover.
+slots:
+  - id: model
+    label: 3D model
+    accepts: [model3d]
+    max: 1
+    maxSizeBytes: 524288000
+
+  - id: photo
+    label: Photos of the object
+    accepts: [image]
+    max: 20
+    ordered: true
+
+  - id: voice-memo
+    label: Voice memos
+    accepts: [audio]
+    max: 20
+    ordered: true
+    maxSizeBytes: 104857600
+
+creditRoles: [creator]
+
+cover:
+  prefer: [photo]
+
+presentation:
+  - { primitive: model3d, slots: [model] }
+  - { primitive: stack, slots: [photo] }
+  - { primitive: audio, slots: [voice-memo] }

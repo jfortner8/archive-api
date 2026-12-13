@@ -180,6 +180,19 @@ func (s *Store) DeleteFile(ctx context.Context, archive domain.ArchiveID, id dom
 	})
 }
 
+// LabelFile sets or clears one file's label.
+func (s *Store) LabelFile(ctx context.Context, archive domain.ArchiveID, id domain.ItemID, fileID domain.FileID, label string, ifVersion *int64) (domain.Item, error) {
+	return s.mutateItem(ctx, archive, id, ifVersion, func(item *domain.Item) error {
+		for idx := range item.Files {
+			if item.Files[idx].ID == fileID {
+				item.Files[idx].Label = label
+				return nil
+			}
+		}
+		return ErrNotFound
+	})
+}
+
 // ReorderFiles sets the display order by replacing the whole list.
 //
 // Whole-list replacement rather than per-file index arithmetic: the order is
