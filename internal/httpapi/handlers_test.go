@@ -482,3 +482,36 @@ func TestItemTypesAreServedAndCacheable(t *testing.T) {
 		t.Errorf("a 304 carried a %d byte body", cached.Body.Len())
 	}
 }
+
+// TestSubjectNicknameRoundTrips: the nickname is set on create, survives an
+// unrelated patch, and is cleared by null while the real name stays put.
+func TestSubjectNicknameRoundTrips(t *testing.T) {
+	s, _ := newTestServer(t)
+	subjects := fmt.Sprintf("/v1/archives/%s/subjects", testArchive)
+
+	created := decode[gen.Subject](t, do(t, s, "POST", subjects, requestOpts{
+		token: ownerToken,
+		body:  map[string]any{"kind": "person", "displayName": "Margaret Ellen Hale", "nickname": "Mimi"},
+	}))
+	if created.Nickname == nil || *created.Nickname != "Mimi" {
+		t.Fatalf("nickname = %v after create, want Mimi", created.Nickname)
+	}
+
+	path := subjects + "/" + created.Id
+	untouched := decode[gen.Subject](t, do(t, s, "PATCH", path, requestOpts{
+		token: ownerToken, body: map[string]any{"notes": "edited"},
+	}))
+	if untouched.Nickname == nil || *untouched.Nickname != "Mimi" {
+		t.Error("an unrelated patch changed the nickname")
+	}
+
+	cleared := decode[gen.Subject](t, do(t, s, "PATCH", path, requestOpts{
+		token: ownerToken, body: map[string]any{"nickname": nil},
+	}))
+	if cleared.Nickname != nil {
+		t.Errorf("nickname = %q after clearing, want absent", *cleared.Nickname)
+	}
+	if cleared.DisplayName != "Margaret Ellen Hale" {
+		t.Errorf("displayName = %q, want it untouched", cleared.DisplayName)
+	}
+}

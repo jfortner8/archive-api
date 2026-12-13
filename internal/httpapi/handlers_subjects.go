@@ -79,6 +79,9 @@ func (s *Server) createSubject(w http.ResponseWriter, r *http.Request) error {
 		Birth:       fromGenDate(body.Birth),
 		Death:       fromGenDate(body.Death),
 	}
+	if body.Nickname != nil {
+		subject.Nickname = *body.Nickname
+	}
 	if body.GivenNames != nil {
 		subject.GivenNames = *body.GivenNames
 	}
@@ -105,7 +108,7 @@ func (s *Server) createSubject(w http.ResponseWriter, r *http.Request) error {
 }
 
 var subjectPatchFields = map[string]bool{
-	"displayName": true, "givenNames": true, "familyName": true, "aliases": true,
+	"displayName": true, "nickname": true, "givenNames": true, "familyName": true, "aliases": true,
 	"birth": true, "death": true, "notes": true, "attributes": true, "coverItemId": true,
 }
 
@@ -165,7 +168,12 @@ func buildSubjectPatch(raw map[string]json.RawMessage) (domain.SubjectPatch, err
 		patch.DisplayName = domain.SetTo(name)
 	}
 
-	var given, family, notes string
+	var nickname, given, family, notes string
+	if present, err := decode("nickname", &nickname); err != nil {
+		return patch, err
+	} else if present {
+		patch.Nickname = domain.SetTo(nickname)
+	}
 	if present, err := decode("givenNames", &given); err != nil {
 		return patch, err
 	} else if present {

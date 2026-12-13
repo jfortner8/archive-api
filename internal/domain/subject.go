@@ -29,6 +29,10 @@ type Subject struct {
 	// whose full name nobody knows - "Aunt Bea", "the collie".
 	DisplayName string `json:"displayName" dynamodbav:"displayName"`
 
+	// Nickname is what the family actually calls them. Clients show it in
+	// place of DisplayName when set; DisplayName stays the real name.
+	Nickname string `json:"nickname,omitempty" dynamodbav:"nickname,omitempty"`
+
 	GivenNames string   `json:"givenNames,omitempty" dynamodbav:"givenNames,omitempty"`
 	FamilyName string   `json:"familyName,omitempty" dynamodbav:"familyName,omitempty"`
 	Aliases    []string `json:"aliases" dynamodbav:"aliases"`
@@ -152,6 +156,7 @@ func (s *Subject) Normalize(reg *subjecttypes.Registry) error {
 // ItemPatch.
 type SubjectPatch struct {
 	DisplayName Opt[string]
+	Nickname    Opt[string]
 	GivenNames  Opt[string]
 	FamilyName  Opt[string]
 	Aliases     Opt[[]string]
@@ -165,6 +170,10 @@ type SubjectPatch struct {
 func (p SubjectPatch) Apply(s *Subject) {
 	if v, ok := p.DisplayName.Get(); ok {
 		s.DisplayName = v
+	}
+	if p.Nickname.Set {
+		v, _ := p.Nickname.Get()
+		s.Nickname = v
 	}
 	if p.GivenNames.Set {
 		v, _ := p.GivenNames.Get()

@@ -687,14 +687,17 @@ type Subject struct {
 	DeathNormalized *DateNormalized `json:"deathNormalized,omitempty"`
 
 	// DisplayName What appears on a caption and a tree node. Separate from the name parts, because an archive is full of subjects whose full name nobody knows.
-	DisplayName string    `json:"displayName"`
-	FamilyName  *string   `json:"familyName,omitempty"`
-	GivenNames  *string   `json:"givenNames,omitempty"`
-	Id          string    `json:"id"`
-	Kind        string    `json:"kind"`
-	KindVersion int       `json:"kindVersion"`
-	Notes       *string   `json:"notes,omitempty"`
-	UpdatedAt   time.Time `json:"updatedAt"`
+	DisplayName string  `json:"displayName"`
+	FamilyName  *string `json:"familyName,omitempty"`
+	GivenNames  *string `json:"givenNames,omitempty"`
+	Id          string  `json:"id"`
+	Kind        string  `json:"kind"`
+	KindVersion int     `json:"kindVersion"`
+
+	// Nickname What the family actually calls them - "Bubba", "Mimi". Clients show it in place of displayName when it is set, and show both on a profile.
+	Nickname  *string   `json:"nickname,omitempty"`
+	Notes     *string   `json:"notes,omitempty"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // SubjectCreate defines model for SubjectCreate.
@@ -720,6 +723,7 @@ type SubjectCreate struct {
 	FamilyName  *string      `json:"familyName,omitempty"`
 	GivenNames  *string      `json:"givenNames,omitempty"`
 	Kind        string       `json:"kind"`
+	Nickname    *string      `json:"nickname,omitempty"`
 	Notes       *string      `json:"notes,omitempty"`
 }
 
@@ -749,6 +753,7 @@ type SubjectPatch struct {
 	DisplayName *string      `json:"displayName,omitempty"`
 	FamilyName  *string      `json:"familyName"`
 	GivenNames  *string      `json:"givenNames"`
+	Nickname    *string      `json:"nickname"`
 	Notes       *string      `json:"notes"`
 }
 

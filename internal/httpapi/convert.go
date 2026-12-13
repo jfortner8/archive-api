@@ -361,6 +361,7 @@ func toGenSubject(s *domain.Subject, urls map[domain.SubjectID]string) gen.Subje
 		Kind:            s.Kind,
 		KindVersion:     s.KindVersion,
 		DisplayName:     s.DisplayName,
+		Nickname:        optional(s.Nickname),
 		GivenNames:      optional(s.GivenNames),
 		FamilyName:      optional(s.FamilyName),
 		Aliases:         aliases,
