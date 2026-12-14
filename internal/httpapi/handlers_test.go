@@ -443,8 +443,8 @@ func TestItemTypesAreServedAndCacheable(t *testing.T) {
 	body := decode[struct {
 		Data []gen.ItemType `json:"data"`
 	}](t, rec)
-	if len(body.Data) != 11 {
-		t.Fatalf("type count = %d, want 11", len(body.Data))
+	if len(body.Data) != 14 {
+		t.Fatalf("type count = %d, want 14", len(body.Data))
 	}
 
 	// The CD is the type that proves the mechanism: several kinds of media,

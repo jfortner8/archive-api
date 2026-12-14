@@ -5,10 +5,15 @@ icon: image
 category: photos
 
 slots:
+  # One photograph, in as many versions as turned up: the colour print and
+  # the black-and-white, the original and the retouched copy, three crops of
+  # one negative. The first is the photo; the rest are other versions of it,
+  # each with a label saying which. Most photos have just the one.
   - id: photo
     label: Photograph
     accepts: [image]
-    max: 1
+    max: 50
+    ordered: true
 
   # Every type carries voice memos. They are the one thing in this archive
   # that is about the object rather than in it - someone saying who the people
@@ -26,5 +31,5 @@ cover:
   prefer: [photo]
 
 presentation:
-  - { primitive: single-image, slots: [photo] }
+  - { primitive: stack, slots: [photo] }
   - { primitive: audio, slots: [voice-memo] }

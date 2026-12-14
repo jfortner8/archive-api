@@ -192,6 +192,11 @@ type Type struct {
 	Icon     string `yaml:"icon" json:"icon"`
 	Category string `yaml:"category" json:"category"`
 
+	// Deprecated hides the type from forms making new items while items
+	// already of this type keep rendering. Like slots, types are never
+	// deleted - an archive has to keep showing what it was given.
+	Deprecated bool `yaml:"deprecated" json:"deprecated,omitempty"`
+
 	Slots        []Slot         `yaml:"slots" json:"slots"`
 	Attributes   []Attribute    `yaml:"attributes" json:"attributes,omitempty"`
 

@@ -693,7 +693,10 @@ type ItemType struct {
 	} `json:"cover"`
 
 	// CreditRoles The credit roles that suit this type, in the order a form should offer them. A hint, not a rule - the API accepts any role.
-	CreditRoles  *[]ItemTypeCreditRoles `json:"creditRoles,omitempty"`
+	CreditRoles *[]ItemTypeCreditRoles `json:"creditRoles,omitempty"`
+
+	// Deprecated Hidden from forms that make new items. Items already of this type still render. Absent means false.
+	Deprecated   *bool                  `json:"deprecated,omitempty"`
 	Icon         *string                `json:"icon,omitempty"`
 	Id           string                 `json:"id"`
 	Label        string                 `json:"label"`

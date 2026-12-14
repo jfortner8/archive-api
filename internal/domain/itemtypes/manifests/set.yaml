@@ -4,6 +4,10 @@ label: Set of versions
 icon: layers-3
 category: photos
 
+# Superseded by photo, whose slot now holds versions of one picture. Kept so
+# sets already catalogued still render; hidden from forms making new items.
+deprecated: true
+
 # Several versions of what is really one picture - the colour print and the
 # black-and-white, the original and the retouched copy, three crops of one
 # negative. One item, so it is catalogued once; each file carries a label

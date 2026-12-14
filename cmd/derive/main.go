@@ -105,7 +105,16 @@ func (d *deriver) deriveOne(ctx context.Context, key string) error {
 	}
 	defer original.Body.Close()
 
-	dims, rendered, err := media.Derive(original.Body)
+	// Only images get derivatives. Checking the type first keeps a tape
+	// capture of several gigabytes from being read into memory just to
+	// learn that it doesn't decode as a picture.
+	var dims media.Dimensions
+	var rendered map[string][]byte
+	if ct := aws.ToString(original.ContentType); ct != "" && !strings.HasPrefix(strings.ToLower(ct), "image/") {
+		err = &media.ErrUnsupportedFormat{Reason: "not an image: " + ct}
+	} else {
+		dims, rendered, err = media.Derive(original.Body)
+	}
 	if err != nil {
 		var unsupported *media.ErrUnsupportedFormat
 		if errors.As(err, &unsupported) {

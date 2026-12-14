@@ -403,6 +403,9 @@ func toGenItemType(t *itemtypes.Type) gen.ItemType {
 		Presentation: presentation,
 	}
 	out.Cover.Prefer = t.Cover.Prefer
+	if t.Deprecated {
+		out.Deprecated = ptr(true)
+	}
 	if len(t.CreditRoles) > 0 {
 		roles := make([]gen.ItemTypeCreditRoles, 0, len(t.CreditRoles))
 		for _, r := range t.CreditRoles {

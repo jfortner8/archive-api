@@ -1838,6 +1838,11 @@ components:
         version: { type: integer }
         icon: { type: string }
         category: { type: string }
+        deprecated:
+          type: boolean
+          description: >
+            Hidden from forms that make new items. Items already of this type
+            still render. Absent means false.
         slots:
           type: array
           items: { $ref: "#/components/schemas/ItemTypeSlot" }
