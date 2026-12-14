@@ -692,14 +692,18 @@ func TestValidationRunsOnWrite(t *testing.T) {
 		t.Error("a file landed in a slot its type never declared")
 	}
 
-	// The photo slot holds exactly one file.
-	if _, err := s.AppendFile(ctx, archive, item.ID, domain.File{
-		Role: "photo", Key: "originals/a.jpg", ContentType: "image/jpeg",
+	// A two-sided photo's front holds exactly one file. (A photo's own slot
+	// holds versions, so it takes more than one.)
+	twoSided := newPhoto("Two-sided", nil)
+	twoSided.TypeID = "photo-two-sided"
+	twoSided = mustCreate(t, s, archive, twoSided)
+	if _, err := s.AppendFile(ctx, archive, twoSided.ID, domain.File{
+		Role: "front", Key: "originals/a.jpg", ContentType: "image/jpeg",
 	}); err != nil {
-		t.Fatalf("first photo rejected: %v", err)
+		t.Fatalf("first front rejected: %v", err)
 	}
-	if _, err := s.AppendFile(ctx, archive, item.ID, domain.File{
-		Role: "photo", Key: "originals/b.jpg", ContentType: "image/jpeg",
+	if _, err := s.AppendFile(ctx, archive, twoSided.ID, domain.File{
+		Role: "front", Key: "originals/b.jpg", ContentType: "image/jpeg",
 	}); err == nil {
 		t.Error("a second file was accepted into a single-file slot")
 	}
