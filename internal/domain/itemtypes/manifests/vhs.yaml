@@ -1,0 +1,62 @@
+id: vhs
+version: 1
+label: VHS tape
+icon: video
+category: media
+
+# A VHS tape: its sleeve, the spine label, and the cassette itself (the face
+# label and the edge label). Most kept tapes are home recordings, so what's on
+# them is the point - and only a VCR and a capture device can get it off, so
+# the video is optional like everything else here.
+slots:
+  - id: sleeve-front
+    label: Sleeve front
+    accepts: [image]
+    max: 1
+
+  - id: sleeve-back
+    label: Sleeve back
+    accepts: [image]
+    max: 1
+
+  - id: spine
+    label: Spine
+    accepts: [image]
+    max: 1
+
+  - id: tape
+    label: Tape
+    accepts: [image]
+    max: 2
+    ordered: true
+
+  # One capture of the whole tape. A single presigned PUT tops out at 5 GiB,
+  # which a two-hour tape at DVD quality fits in.
+  - id: video
+    label: Digitised video
+    accepts: [video]
+    max: 1
+    maxSizeBytes: 5368709120
+
+  - id: voice-memo
+    label: Voice memos
+    accepts: [audio]
+    max: 20
+    ordered: true
+    maxSizeBytes: 104857600
+
+attributes:
+  - { id: contents, label: "What's on it", type: string }
+  - { id: release-year, label: Year, type: integer, min: 1970, max: 2100 }
+
+creditRoles: [creator, publisher]
+
+cover:
+  prefer: [sleeve-front, tape, spine]
+
+presentation:
+  - { primitive: flippable, slots: [sleeve-front, sleeve-back] }
+  - { primitive: single-image, slots: [spine] }
+  - { primitive: stack, slots: [tape] }
+  - { primitive: video, slots: [video] }
+  - { primitive: audio, slots: [voice-memo] }

@@ -143,6 +143,9 @@ today, with a client built in between. So:
 - **Never delete a slot.** Mark it `deprecated: true`. It disappears from
   capture UI but still renders files already stored in it — keep it in
   `presentation`, which the validator enforces.
+- **Never delete a type** either. Mark the whole type `deprecated: true` (as
+  `set` is, since photos took versions) and forms stop offering it for new
+  items, while items already of that type keep rendering.
 - **Renaming a slot** uses `renamedFrom: [old-id]` so existing files still
   resolve. Point `presentation` at the *new* id; the validator rejects naming
   an alias there, so the manifest can't drift into ambiguity.

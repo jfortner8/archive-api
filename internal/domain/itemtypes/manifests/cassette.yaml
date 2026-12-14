@@ -1,0 +1,62 @@
+id: cassette
+version: 1
+label: Cassette
+icon: cassette-tape
+category: media
+
+# A cassette is its case insert - front, back and the spine that faced out on
+# a shelf - and the tape itself, whose two sides are often labelled in
+# someone's handwriting. Home recordings and mixtapes are the usual reason to
+# keep one, so the audio, digitised on a tape deck, is the most precious part
+# and the hardest to get.
+slots:
+  - id: case-front
+    label: Case front
+    accepts: [image]
+    max: 1
+
+  - id: case-back
+    label: Case back
+    accepts: [image]
+    max: 1
+
+  - id: spine
+    label: Spine
+    accepts: [image]
+    max: 1
+
+  - id: tape
+    label: Tape
+    accepts: [image]
+    max: 2
+    ordered: true
+
+  - id: audio
+    label: Digitised audio
+    accepts: [audio]
+    max: 100
+    ordered: true
+    maxSizeBytes: 209715200
+
+  - id: voice-memo
+    label: Voice memos
+    accepts: [audio]
+    max: 20
+    ordered: true
+    maxSizeBytes: 104857600
+
+attributes:
+  - { id: album, label: Album or song, type: string }
+  - { id: artist, label: Artist, type: string }
+  - { id: release-year, label: Year, type: integer, min: 1870, max: 2100 }
+
+creditRoles: [creator, publisher]
+
+cover:
+  prefer: [case-front, tape, spine]
+
+presentation:
+  - { primitive: flippable, slots: [case-front, case-back] }
+  - { primitive: single-image, slots: [spine] }
+  - { primitive: stack, slots: [tape] }
+  - { primitive: audio, slots: [audio, voice-memo] }

@@ -12,8 +12,8 @@ import (
 // fails here rather than at runtime.
 func TestDefaultRegistry(t *testing.T) {
 	want := []string{
-		"cd", "document", "handwritten-note", "invitation", "newspaper-clipping",
-		"photo", "photo-two-sided", "postcard", "scan-3d", "set", "stack",
+		"cassette", "cd", "document", "handwritten-note", "invitation", "newspaper-clipping",
+		"photo", "photo-two-sided", "postcard", "scan-3d", "set", "stack", "vhs", "vinyl",
 	}
 	if got := Default.IDs(); !equalStrings(got, want) {
 		t.Fatalf("type ids = %v, want %v", got, want)
@@ -338,4 +338,40 @@ func equalStrings(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+// TestPhotoHoldsVersions pins the change that retired the set type: a photo
+// takes several labelled versions of one picture, and set stays in the
+// catalogue only so the sets already made keep rendering.
+func TestPhotoHoldsVersions(t *testing.T) {
+	photo, _ := Default.Get("photo")
+	slot, ok := photo.Slot("photo")
+	if !ok || slot.Max < 2 || !slot.Ordered {
+		t.Fatalf("photo slot = %+v, want an ordered slot for several versions", slot)
+	}
+	set, _ := Default.Get("set")
+	if !set.Deprecated {
+		t.Error("set should be deprecated")
+	}
+	for _, typ := range Default.All() {
+		if typ.ID != "set" && typ.Deprecated {
+			t.Errorf("type %q is deprecated", typ.ID)
+		}
+	}
+}
+
+// TestPhysicalMediaSlotsAreAllOptional: a record, cassette or tape is still
+// one with only a photo of the sleeve and nothing digitised.
+func TestPhysicalMediaSlotsAreAllOptional(t *testing.T) {
+	for _, id := range []string{"vinyl", "cassette", "vhs"} {
+		typ, ok := Default.Get(id)
+		if !ok {
+			t.Fatalf("%s type missing", id)
+		}
+		for _, slot := range typ.Slots {
+			if slot.Min != 0 {
+				t.Errorf("%s slot %q has min %d", id, slot.ID, slot.Min)
+			}
+		}
+	}
 }
