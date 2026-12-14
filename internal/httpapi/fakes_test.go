@@ -29,6 +29,7 @@ type fakeStore struct {
 	items    map[domain.ArchiveID]map[domain.ItemID]domain.Item
 	subjects map[domain.ArchiveID]map[domain.SubjectID]domain.Subject
 	rels     map[domain.ArchiveID]map[domain.RelID]domain.Relationship
+	events   map[domain.ArchiveID]map[domain.EventID]domain.Event
 
 	types *itemtypes.Registry
 	kinds *subjecttypes.Registry
@@ -50,6 +51,7 @@ func newFakeStore() *fakeStore {
 		items:    map[domain.ArchiveID]map[domain.ItemID]domain.Item{},
 		subjects: map[domain.ArchiveID]map[domain.SubjectID]domain.Subject{},
 		rels:     map[domain.ArchiveID]map[domain.RelID]domain.Relationship{},
+		events:   map[domain.ArchiveID]map[domain.EventID]domain.Event{},
 		types:    itemtypes.Default,
 		kinds:    subjecttypes.Default,
 	}
@@ -653,4 +655,98 @@ func (f *fakeStore) LoadGraph(ctx context.Context, archive domain.ArchiveID) (*d
 		relPtrs = append(relPtrs, &relationships[i])
 	}
 	return domain.NewGraph(subjectPtrs, relPtrs), nil
+}
+
+// The event half. Deleting one unlinks it from items, as the real store does.
+
+func (f *fakeStore) CreateEvent(_ context.Context, event *domain.Event) error {
+	if err := event.Validate(); err != nil {
+		return err
+	}
+	if err := event.Normalize(); err != nil {
+		return err
+	}
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	event.Version = 1
+	if f.events[event.ArchiveID] == nil {
+		f.events[event.ArchiveID] = map[domain.EventID]domain.Event{}
+	}
+	f.events[event.ArchiveID][event.ID] = *event
+	return nil
+}
+
+func (f *fakeStore) GetEvent(_ context.Context, archive domain.ArchiveID, id domain.EventID) (domain.Event, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	event, ok := f.events[archive][id]
+	if !ok {
+		return domain.Event{}, store.ErrNotFound
+	}
+	return event, nil
+}
+
+func (f *fakeStore) ListEvents(_ context.Context, archive domain.ArchiveID) ([]domain.Event, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	out := []domain.Event{}
+	for _, event := range f.events[archive] {
+		out = append(out, event)
+	}
+	store.SortEvents(out)
+	return out, nil
+}
+
+func (f *fakeStore) PatchEvent(ctx context.Context, archive domain.ArchiveID, id domain.EventID, patch domain.EventPatch, ifVersion *int64) (domain.Event, error) {
+	event, err := f.GetEvent(ctx, archive, id)
+	if err != nil {
+		return domain.Event{}, err
+	}
+	if ifVersion != nil && *ifVersion != event.Version {
+		return domain.Event{}, store.ErrVersionConflict
+	}
+
+	patch.Apply(&event)
+	event.Version++
+	if err := event.Validate(); err != nil {
+		return domain.Event{}, err
+	}
+	if err := event.Normalize(); err != nil {
+		return domain.Event{}, err
+	}
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.events[archive][id] = event
+	return event, nil
+}
+
+func (f *fakeStore) DeleteEvent(ctx context.Context, archive domain.ArchiveID, id domain.EventID, ifVersion *int64) error {
+	event, err := f.GetEvent(ctx, archive, id)
+	if err != nil {
+		return err
+	}
+	if ifVersion != nil && *ifVersion != event.Version {
+		return store.ErrVersionConflict
+	}
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	for itemID, item := range f.items[archive] {
+		kept := store.WithoutEvent(item.EventIDs, id)
+		if len(kept) == len(item.EventIDs) {
+			continue
+		}
+		item.EventIDs = kept
+		item.Version++
+		_ = item.Normalize(f.types)
+		f.items[archive][itemID] = item
+	}
+	delete(f.events[archive], id)
+	return nil
 }

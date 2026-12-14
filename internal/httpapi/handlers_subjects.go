@@ -361,6 +361,15 @@ func (s *Server) putRelationship(w http.ResponseWriter, r *http.Request) error {
 	if body.Notes != nil {
 		rel.Notes = *body.Notes
 	}
+	if body.PartnerType != nil {
+		rel.PartnerType = domain.PartnerType(*body.PartnerType)
+	}
+	if body.EndReason != nil {
+		rel.EndReason = domain.EndReason(*body.EndReason)
+	}
+	if body.EventId != nil {
+		rel.EventID = domain.EventID(*body.EventId)
+	}
 
 	if err := s.Store.PutRelationship(r.Context(), rel); err != nil {
 		return err

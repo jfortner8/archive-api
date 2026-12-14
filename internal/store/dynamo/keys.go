@@ -10,6 +10,7 @@
 //	ARCH#<aid>      / SUBJECT#<subjectId>     a person or a pet
 //	ARCH#<aid>      / PLACE#<placeId>
 //	ARCH#<aid>      / REL#<from>#<type>#<to>  a relationship edge
+//	ARCH#<aid>      / EVENT#<eventId>         an event items can link to
 //
 // This file is deliberately the only place that knows any of that. Key
 // construction is where a mistake is both easiest to make and hardest to
@@ -42,6 +43,7 @@ const (
 	subjectSK = "SUBJECT#"
 	placeSK   = "PLACE#"
 	relSK     = "REL#"
+	eventSK   = "EVENT#"
 )
 
 // SpineIndexName is the index the spine is read from: every item in an
@@ -93,6 +95,19 @@ func SubjectKey(archive domain.ArchiveID, subject domain.SubjectID) Key {
 	return Key{PK: archivePK(archive), SK: subjectSK + string(subject)}
 }
 
+func EventKey(archive domain.ArchiveID, event domain.EventID) Key {
+	return Key{PK: archivePK(archive), SK: eventSK + string(event)}
+}
+
+// EventIDFromSK recovers an event id from its sort key.
+func EventIDFromSK(sk string) (domain.EventID, error) {
+	id, ok := strings.CutPrefix(sk, eventSK)
+	if !ok || id == "" {
+		return "", fmt.Errorf("sort key %q is not an event", sk)
+	}
+	return domain.EventID(id), nil
+}
+
 func PlaceKey(archive domain.ArchiveID, place domain.PlaceID) Key {
 	return Key{PK: archivePK(archive), SK: placeSK + string(place)}
 }
@@ -114,6 +129,7 @@ const (
 	SubjectPrefix = subjectSK
 	PlacePrefix   = placeSK
 	RelPrefix     = relSK
+	EventPrefix   = eventSK
 )
 
 // ItemIDFromSK recovers an item id from its sort key.

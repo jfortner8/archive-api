@@ -68,6 +68,14 @@ const (
 	Year    DateNormalizedDatePrecision = "year"
 )
 
+// Defines values for EndReason.
+const (
+	Annulled  EndReason = "annulled"
+	Divorced  EndReason = "divorced"
+	Separated EndReason = "separated"
+	Widowed   EndReason = "widowed"
+)
+
 // Defines values for ErrorCode.
 const (
 	ErrorCodeConflict           ErrorCode = "conflict"
@@ -78,6 +86,19 @@ const (
 	ErrorCodeRateLimited        ErrorCode = "rate_limited"
 	ErrorCodeUnauthenticated    ErrorCode = "unauthenticated"
 	ErrorCodeValidationFailed   ErrorCode = "validation_failed"
+)
+
+// Defines values for EventType.
+const (
+	Birth      EventType = "birth"
+	Death      EventType = "death"
+	Divorce    EventType = "divorce"
+	Graduation EventType = "graduation"
+	Holiday    EventType = "holiday"
+	Marriage   EventType = "marriage"
+	Move       EventType = "move"
+	Other      EventType = "other"
+	Reunion    EventType = "reunion"
 )
 
 // Defines values for FileStatus.
@@ -134,6 +155,13 @@ const (
 	MediaFamilyVideo   MediaFamily = "video"
 )
 
+// Defines values for PartnerType.
+const (
+	PartnerTypeEngaged PartnerType = "engaged"
+	PartnerTypeMarried PartnerType = "married"
+	PartnerTypePartner PartnerType = "partner"
+)
+
 // Defines values for RelationshipType.
 const (
 	RelationshipTypeLittermate RelationshipType = "littermate"
@@ -144,9 +172,9 @@ const (
 
 // Defines values for Role.
 const (
-	RoleEditor Role = "editor"
-	RoleOwner  Role = "owner"
-	RoleViewer Role = "viewer"
+	Editor Role = "editor"
+	Owner  Role = "owner"
+	Viewer Role = "viewer"
 )
 
 // Defines values for FilterSubjectMode.
@@ -339,6 +367,9 @@ type DateNormalizedDateBandTier string
 // DateNormalizedDatePrecision defines model for DateNormalized.DatePrecision.
 type DateNormalizedDatePrecision string
 
+// EndReason How a partnership ended. Partner edges only; `end` holds the date. Sending the relationship again replaces start, end, notes and these fields, so leaving one out clears it.
+type EndReason string
+
 // Error defines model for Error.
 type Error struct {
 	Error struct {
@@ -352,6 +383,66 @@ type Error struct {
 
 // ErrorCode A closed set, so clients can branch on it.
 type ErrorCode string
+
+// Event Something that happened - a wedding, a reunion, a move. Items link to it through `eventIds`, and it has its own date, place and people.
+type Event struct {
+	ArchiveId string    `json:"archiveId"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Date When something happened, which is very often not a single known day.
+	//
+	// Modelled as one flat object with a `kind` discriminator rather than a `oneOf`, because the branch rules are clearer as prose plus server-side validation than as generated union types no client library handles pleasantly.
+	//
+	// `date`, `start` and `end` accept **partial ISO** - `1952`, `1952-06` or `1952-06-15`. A bare year means the whole year, not the first of January.
+	Date *ArchiveDate `json:"date,omitempty"`
+
+	// DateNormalized Server-derived, so clients never parse dates and ordering is a guarantee rather than something each client recomputes. `dateSort` is the midpoint of the span for every kind, so a wide range no longer claims to be as old as its earliest possible day.
+	DateNormalized *DateNormalized `json:"dateNormalized,omitempty"`
+	Id             string          `json:"id"`
+
+	// Location Where this particular item was recorded - possibly some way from anything named. Coordinates are optional; in a real archive a location is very often nothing but a label.
+	Location *ArchiveLocation `json:"location,omitempty"`
+	Notes    *string          `json:"notes,omitempty"`
+
+	// SubjectIds The people (or pets) who took part.
+	SubjectIds []string  `json:"subjectIds"`
+	Title      string    `json:"title"`
+	Type       EventType `json:"type"`
+	UpdatedAt  time.Time `json:"updatedAt"`
+}
+
+// EventCreate defines model for EventCreate.
+type EventCreate struct {
+	// Date When something happened, which is very often not a single known day.
+	//
+	// Modelled as one flat object with a `kind` discriminator rather than a `oneOf`, because the branch rules are clearer as prose plus server-side validation than as generated union types no client library handles pleasantly.
+	//
+	// `date`, `start` and `end` accept **partial ISO** - `1952`, `1952-06` or `1952-06-15`. A bare year means the whole year, not the first of January.
+	Date *ArchiveDate `json:"date,omitempty"`
+
+	// Location Where this particular item was recorded - possibly some way from anything named. Coordinates are optional; in a real archive a location is very often nothing but a label.
+	Location   *ArchiveLocation `json:"location,omitempty"`
+	Notes      *string          `json:"notes,omitempty"`
+	SubjectIds *[]string        `json:"subjectIds,omitempty"`
+	Title      string           `json:"title"`
+	Type       EventType        `json:"type"`
+}
+
+// EventPatch Absent fields are left alone; fields sent as `null` are cleared.
+type EventPatch struct {
+	// Date Send `null` to clear the date.
+	Date *ArchiveDate `json:"date,omitempty"`
+
+	// Location Send `null` to clear the location.
+	Location   *ArchiveLocation `json:"location,omitempty"`
+	Notes      *string          `json:"notes"`
+	SubjectIds *[]string        `json:"subjectIds"`
+	Title      *string          `json:"title,omitempty"`
+	Type       *EventType       `json:"type,omitempty"`
+}
+
+// EventType defines model for EventType.
+type EventType string
 
 // FacetResponse defines model for FacetResponse.
 type FacetResponse struct {
@@ -461,9 +552,12 @@ type Item struct {
 
 	// DateNormalized Server-derived, so clients never parse dates and ordering is a guarantee rather than something each client recomputes. `dateSort` is the midpoint of the span for every kind, so a wide range no longer claims to be as old as its earliest possible day.
 	DateNormalized *DateNormalized `json:"dateNormalized,omitempty"`
-	FileCount      int             `json:"fileCount"`
-	Files          []File          `json:"files"`
-	Id             string          `json:"id"`
+
+	// EventIds Events this item belongs to. Omitted when there are none.
+	EventIds  *[]string `json:"eventIds,omitempty"`
+	FileCount int       `json:"fileCount"`
+	Files     []File    `json:"files"`
+	Id        string    `json:"id"`
 
 	// Location Where this particular item was recorded - possibly some way from anything named. Coordinates are optional; in a real archive a location is very often nothing but a label.
 	Location *ArchiveLocation `json:"location,omitempty"`
@@ -511,8 +605,11 @@ type ItemCard struct {
 
 	// DateNormalized Server-derived, so clients never parse dates and ordering is a guarantee rather than something each client recomputes. `dateSort` is the midpoint of the span for every kind, so a wide range no longer claims to be as old as its earliest possible day.
 	DateNormalized *DateNormalized `json:"dateNormalized,omitempty"`
-	FileCount      int             `json:"fileCount"`
-	Id             string          `json:"id"`
+
+	// EventIds Events this item belongs to. Omitted when there are none.
+	EventIds  *[]string `json:"eventIds,omitempty"`
+	FileCount int       `json:"fileCount"`
+	Id        string    `json:"id"`
 
 	// Location Where this particular item was recorded - possibly some way from anything named. Coordinates are optional; in a real archive a location is very often nothing but a label.
 	Location *ArchiveLocation `json:"location,omitempty"`
@@ -546,6 +643,9 @@ type ItemCreate struct {
 	// `date`, `start` and `end` accept **partial ISO** - `1952`, `1952-06` or `1952-06-15`. A bare year means the whole year, not the first of January.
 	Date *ArchiveDate `json:"date,omitempty"`
 
+	// EventIds Events this item belongs to. Omitted when there are none.
+	EventIds *[]string `json:"eventIds,omitempty"`
+
 	// Location Where this particular item was recorded - possibly some way from anything named. Coordinates are optional; in a real archive a location is very often nothing but a label.
 	Location *ArchiveLocation `json:"location,omitempty"`
 
@@ -569,7 +669,8 @@ type ItemPatch struct {
 	Custody *Custody `json:"custody,omitempty"`
 
 	// Date Send `null` to clear the date.
-	Date *ArchiveDate `json:"date,omitempty"`
+	Date     *ArchiveDate `json:"date,omitempty"`
+	EventIds *[]string    `json:"eventIds"`
 
 	// Location Send `null` to clear the location.
 	Location *ArchiveLocation `json:"location,omitempty"`
@@ -669,6 +770,9 @@ type PageInfo struct {
 	Limit   int     `json:"limit"`
 }
 
+// PartnerType What kind of partnership a `partner` edge records. Partner edges only.
+type PartnerType string
+
 // Relationship defines model for Relationship.
 type Relationship struct {
 	// End When something happened, which is very often not a single known day.
@@ -676,12 +780,21 @@ type Relationship struct {
 	// Modelled as one flat object with a `kind` discriminator rather than a `oneOf`, because the branch rules are clearer as prose plus server-side validation than as generated union types no client library handles pleasantly.
 	//
 	// `date`, `start` and `end` accept **partial ISO** - `1952`, `1952-06` or `1952-06-15`. A bare year means the whole year, not the first of January.
-	End           *ArchiveDate `json:"end,omitempty"`
-	FromSubjectId string       `json:"fromSubjectId"`
+	End *ArchiveDate `json:"end,omitempty"`
+
+	// EndReason How a partnership ended. Partner edges only; `end` holds the date. Sending the relationship again replaces start, end, notes and these fields, so leaving one out clears it.
+	EndReason *EndReason `json:"endReason,omitempty"`
+
+	// EventId The marriage event this partnership links to. Partner edges only.
+	EventId       *string `json:"eventId,omitempty"`
+	FromSubjectId string  `json:"fromSubjectId"`
 
 	// Id Derived from the endpoints and the type, so recording the same fact twice records it once.
 	Id    string  `json:"id"`
 	Notes *string `json:"notes,omitempty"`
+
+	// PartnerType What kind of partnership a `partner` edge records. Partner edges only.
+	PartnerType *PartnerType `json:"partnerType,omitempty"`
 
 	// Start When something happened, which is very often not a single known day.
 	//
@@ -702,9 +815,18 @@ type RelationshipCreate struct {
 	// Modelled as one flat object with a `kind` discriminator rather than a `oneOf`, because the branch rules are clearer as prose plus server-side validation than as generated union types no client library handles pleasantly.
 	//
 	// `date`, `start` and `end` accept **partial ISO** - `1952`, `1952-06` or `1952-06-15`. A bare year means the whole year, not the first of January.
-	End           *ArchiveDate `json:"end,omitempty"`
-	FromSubjectId string       `json:"fromSubjectId"`
-	Notes         *string      `json:"notes,omitempty"`
+	End *ArchiveDate `json:"end,omitempty"`
+
+	// EndReason How a partnership ended. Partner edges only; `end` holds the date. Sending the relationship again replaces start, end, notes and these fields, so leaving one out clears it.
+	EndReason *EndReason `json:"endReason,omitempty"`
+
+	// EventId The marriage event this partnership links to. Partner edges only.
+	EventId       *string `json:"eventId,omitempty"`
+	FromSubjectId string  `json:"fromSubjectId"`
+	Notes         *string `json:"notes,omitempty"`
+
+	// PartnerType What kind of partnership a `partner` edge records. Partner edges only.
+	PartnerType *PartnerType `json:"partnerType,omitempty"`
 
 	// Start When something happened, which is very often not a single known day.
 	//
@@ -845,11 +967,17 @@ type SubjectTree struct {
 // ArchiveId defines model for ArchiveId.
 type ArchiveId = string
 
+// EventId defines model for EventId.
+type EventId = string
+
 // FilterBBox defines model for FilterBBox.
 type FilterBBox = string
 
 // FilterDateOverlap defines model for FilterDateOverlap.
 type FilterDateOverlap = bool
+
+// FilterEventId defines model for FilterEventId.
+type FilterEventId = []string
 
 // FilterFrom defines model for FilterFrom.
 type FilterFrom = string
@@ -934,6 +1062,18 @@ type CreateArchiveJSONBody struct {
 	Name string `json:"name"`
 }
 
+// DeleteEventParams defines parameters for DeleteEvent.
+type DeleteEventParams struct {
+	// IfMatch The `ETag` last seen. If the record has changed since, the write is refused with `412` rather than overwriting someone else's edit.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// PatchEventParams defines parameters for PatchEvent.
+type PatchEventParams struct {
+	// IfMatch The `ETag` last seen. If the record has changed since, the write is refused with `412` rather than overwriting someone else's edit.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
 // ListItemsParams defines parameters for ListItems.
 type ListItemsParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -965,6 +1105,9 @@ type ListItemsParams struct {
 	// SubjectKind Items tagged with at least one subject of this kind, e.g. `pet`.
 	SubjectKind *FilterSubjectKind `form:"subjectKind,omitempty" json:"subjectKind,omitempty"`
 	PlaceId     *FilterPlaceId     `form:"placeId,omitempty" json:"placeId,omitempty"`
+
+	// EventId Items linked to any of these events - the photographs and the invitation from one wedding.
+	EventId *FilterEventId `form:"eventId,omitempty" json:"eventId,omitempty"`
 
 	// Has Media the item actually holds, not what its type permits - so `has=audio` means something you can really listen to, rather than every CD including the ones that are only photographs of a disc. Several values are AND.
 	Has *FilterHas `form:"has,omitempty" json:"has,omitempty"`
@@ -1024,6 +1167,9 @@ type GetItemFacetsParams struct {
 	// SubjectKind Items tagged with at least one subject of this kind, e.g. `pet`.
 	SubjectKind *FilterSubjectKind `form:"subjectKind,omitempty" json:"subjectKind,omitempty"`
 	PlaceId     *FilterPlaceId     `form:"placeId,omitempty" json:"placeId,omitempty"`
+
+	// EventId Items linked to any of these events - the photographs and the invitation from one wedding.
+	EventId *FilterEventId `form:"eventId,omitempty" json:"eventId,omitempty"`
 
 	// Has Media the item actually holds, not what its type permits - so `has=audio` means something you can really listen to, rather than every CD including the ones that are only photographs of a disc. Several values are AND.
 	Has *FilterHas `form:"has,omitempty" json:"has,omitempty"`
@@ -1086,6 +1232,9 @@ type GetItemIndexParams struct {
 	// SubjectKind Items tagged with at least one subject of this kind, e.g. `pet`.
 	SubjectKind *FilterSubjectKind `form:"subjectKind,omitempty" json:"subjectKind,omitempty"`
 	PlaceId     *FilterPlaceId     `form:"placeId,omitempty" json:"placeId,omitempty"`
+
+	// EventId Items linked to any of these events - the photographs and the invitation from one wedding.
+	EventId *FilterEventId `form:"eventId,omitempty" json:"eventId,omitempty"`
 
 	// Has Media the item actually holds, not what its type permits - so `has=audio` means something you can really listen to, rather than every CD including the ones that are only photographs of a disc. Several values are AND.
 	Has *FilterHas `form:"has,omitempty" json:"has,omitempty"`
@@ -1229,6 +1378,12 @@ type GetMeParams struct {
 
 // CreateArchiveJSONRequestBody defines body for CreateArchive for application/json ContentType.
 type CreateArchiveJSONRequestBody CreateArchiveJSONBody
+
+// CreateEventJSONRequestBody defines body for CreateEvent for application/json ContentType.
+type CreateEventJSONRequestBody = EventCreate
+
+// PatchEventJSONRequestBody defines body for PatchEvent for application/json ContentType.
+type PatchEventJSONRequestBody = EventPatch
 
 // CreateItemJSONRequestBody defines body for CreateItem for application/json ContentType.
 type CreateItemJSONRequestBody = ItemCreate

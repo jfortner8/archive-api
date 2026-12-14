@@ -60,6 +60,7 @@ func toGenItem(item domain.Item, urls fileURLs) gen.Item {
 		Subjects:       card.Subjects,
 		Credits:        card.Credits,
 		Custody:        card.Custody,
+		EventIds:       card.EventIds,
 		Capabilities:   card.Capabilities,
 		CoverFileId:    card.CoverFileId,
 		CoverPinned:    card.CoverPinned,
@@ -112,6 +113,7 @@ func toGenCard(card domain.ItemCard, urls fileURLs) gen.ItemCard {
 		Subjects:       subjects,
 		Credits:        toGenCredits(card.Credits),
 		Custody:        toGenCustody(card.Custody),
+		EventIds:       fromEventIDs(card.EventIDs),
 		Capabilities:   capabilities,
 		CoverFileId:    optional(string(card.CoverFileID)),
 		CoverWidth:     optional(card.CoverWidth),
@@ -473,6 +475,9 @@ func toGenRelationship(r *domain.Relationship) gen.Relationship {
 		Start:         toGenDate(r.Start),
 		End:           toGenDate(r.End),
 		Notes:         optional(r.Notes),
+		PartnerType:   optional(gen.PartnerType(r.PartnerType)),
+		EndReason:     optional(gen.EndReason(r.EndReason)),
+		EventId:       optional(string(r.EventID)),
 	}
 }
 

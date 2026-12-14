@@ -54,6 +54,7 @@ type ItemPatch struct {
 	Subjects    Opt[[]SubjectRef]
 	Credits     Opt[[]Credit]
 	Custody     Opt[Custody]
+	EventIDs    Opt[[]EventID]
 	Attributes  Opt[map[string]any]
 	CoverFileID Opt[FileID]
 	NeedsReview Opt[bool]
@@ -112,6 +113,10 @@ func (p ItemPatch) Apply(item *Item) {
 		item.Custody = &v
 	case p.Custody.Clears():
 		item.Custody = nil
+	}
+	if p.EventIDs.Set {
+		v, _ := p.EventIDs.Get()
+		item.EventIDs = v
 	}
 	if p.Attributes.Set {
 		v, _ := p.Attributes.Get()
