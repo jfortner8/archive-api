@@ -138,6 +138,11 @@ type ItemCard struct {
 	// for the same reason: "everything Aunt Bea has" is a spine filter.
 	Custody *Custody `json:"custody,omitempty" dynamodbav:"custody,omitempty"`
 
+	// EventIDs link the item to the events it belongs to - the wedding an
+	// invitation was for. On the card so the timeline can cluster items
+	// under their event from the spine alone.
+	EventIDs []EventID `json:"eventIds,omitempty" dynamodbav:"eventIds,omitempty"`
+
 	// Capabilities are the media families this item ACTUALLY holds, not what
 	// its type permits - so "everything with audio" means items you can
 	// really listen to, not every CD including the ones that are just
@@ -349,6 +354,10 @@ func (i *Item) Normalize(reg *itemtypes.Registry) error {
 	}
 
 	i.Location.Normalize()
+	i.EventIDs = dedupe(i.EventIDs)
+	if len(i.EventIDs) == 0 {
+		i.EventIDs = nil
+	}
 	if i.Custody.IsEmpty() {
 		i.Custody = nil
 	} else {

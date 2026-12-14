@@ -61,6 +61,9 @@ type Filter struct {
 	SubjectKinds []string
 	PlaceIDs     []PlaceID
 
+	// EventIDs narrows to items linked to any of these events.
+	EventIDs []EventID
+
 	// Capabilities narrows to items that actually hold that kind of media,
 	// not items whose type permits it.
 	Capabilities []string
@@ -105,7 +108,7 @@ var filterParams = map[string]bool{
 	"subjectId": true, "subjectMode": true, "subjectKind": true,
 	"placeId": true, "has": true, "from": true, "to": true,
 	"dateOverlap": true, "hasDate": true, "hasGeo": true, "hasFiles": true,
-	"needsReview": true, "bbox": true,
+	"needsReview": true, "bbox": true, "eventId": true,
 }
 
 // IsFilterParam reports whether a parameter belongs to the shared grammar, so
@@ -127,6 +130,9 @@ func ParseFilter(values url.Values) (Filter, error) {
 	}
 	for _, id := range multi(values, "placeId") {
 		f.PlaceIDs = append(f.PlaceIDs, PlaceID(id))
+	}
+	for _, id := range multi(values, "eventId") {
+		f.EventIDs = append(f.EventIDs, EventID(id))
 	}
 
 	var err error
@@ -203,6 +209,20 @@ func (f Filter) Matches(card *ItemCard) bool {
 			if card.PlaceID == id {
 				found = true
 				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+
+	if len(f.EventIDs) > 0 {
+		found := false
+		for _, want := range f.EventIDs {
+			for _, have := range card.EventIDs {
+				if want == have {
+					found = true
+				}
 			}
 		}
 		if !found {
@@ -393,6 +413,12 @@ func (f Filter) Hash() string {
 		places = append(places, string(id))
 	}
 	write("place", places)
+
+	events := make([]string, 0, len(f.EventIDs))
+	for _, id := range f.EventIDs {
+		events = append(events, string(id))
+	}
+	write("event", events)
 
 	fmt.Fprintf(&b, "mode=%s,%s;overlap=%t;", f.TagMode, f.SubjectMode, f.DateOverlap)
 	fmt.Fprintf(&b, "from=%s;to=%s;", f.From.Format(time.RFC3339), f.To.Format(time.RFC3339))

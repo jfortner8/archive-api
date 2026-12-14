@@ -110,6 +110,14 @@ type Relationship struct {
 
 	Notes string `json:"notes,omitempty" dynamodbav:"notes,omitempty"`
 
+	// PartnerType, EndReason and EventID describe a partnership, and are
+	// refused on any other edge. Start and End still hold its dates: these
+	// say what kind of partnership it was, how it ended, and which marriage
+	// event records it.
+	PartnerType PartnerType `json:"partnerType,omitempty" dynamodbav:"partnerType,omitempty"`
+	EndReason   EndReason   `json:"endReason,omitempty" dynamodbav:"endReason,omitempty"`
+	EventID     EventID     `json:"eventId,omitempty" dynamodbav:"eventId,omitempty"`
+
 	CreatedAt time.Time `json:"createdAt" dynamodbav:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt" dynamodbav:"updatedAt"`
 	Version   int64     `json:"-" dynamodbav:"version"`
@@ -166,7 +174,68 @@ func ValidateRelationship(rel *Relationship, from, to *Subject) error {
 		}
 	}
 
+	errs = append(errs, validatePartnerFields(rel)...)
+
 	return errs.OrNil()
+}
+
+// PartnerType says what kind of partnership a partner edge records.
+type PartnerType string
+
+const (
+	PartnerMarried PartnerType = "married"
+	PartnerPartner PartnerType = "partner"
+	PartnerEngaged PartnerType = "engaged"
+)
+
+// EndReason says how a partnership ended.
+type EndReason string
+
+const (
+	EndDivorced  EndReason = "divorced"
+	EndWidowed   EndReason = "widowed"
+	EndSeparated EndReason = "separated"
+	EndAnnulled  EndReason = "annulled"
+)
+
+var (
+	partnerTypes = map[PartnerType]bool{PartnerMarried: true, PartnerPartner: true, PartnerEngaged: true}
+	endReasons   = map[EndReason]bool{EndDivorced: true, EndWidowed: true, EndSeparated: true, EndAnnulled: true}
+)
+
+// validatePartnerFields keeps the partnership details on partner edges.
+// A parent edge with an end reason means nothing, and accepting it would
+// leave every client guessing what to draw.
+func validatePartnerFields(rel *Relationship) ValidationErrors {
+	var errs ValidationErrors
+	if rel.Type != RelPartner {
+		for field, set := range map[string]bool{
+			"partnerType": rel.PartnerType != "",
+			"endReason":   rel.EndReason != "",
+			"eventId":     rel.EventID != "",
+		} {
+			if set {
+				errs = append(errs, FieldError{
+					Field: field, Code: "partner_only",
+					Message: fmt.Sprintf("%s only applies to a partner relationship", field),
+				})
+			}
+		}
+		return errs
+	}
+	if rel.PartnerType != "" && !partnerTypes[rel.PartnerType] {
+		errs = append(errs, FieldError{
+			Field: "partnerType", Code: "invalid",
+			Message: fmt.Sprintf("%q is not a known partner type", rel.PartnerType),
+		})
+	}
+	if rel.EndReason != "" && !endReasons[rel.EndReason] {
+		errs = append(errs, FieldError{
+			Field: "endReason", Code: "invalid",
+			Message: fmt.Sprintf("%q is not a known end reason", rel.EndReason),
+		})
+	}
+	return errs
 }
 
 func kindAllowed(allowed []string, kind string) bool {

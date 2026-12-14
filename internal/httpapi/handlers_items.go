@@ -99,6 +99,9 @@ func (s *Server) createItem(w http.ResponseWriter, r *http.Request) error {
 			Custody:   fromGenCustody(body.Custody),
 		},
 	}
+	if body.EventIds != nil {
+		item.EventIDs = toEventIDs(*body.EventIds)
+	}
 	if body.PlaceId != nil {
 		item.PlaceID = domain.PlaceID(*body.PlaceId)
 	}
@@ -133,7 +136,7 @@ func (s *Server) createItem(w http.ResponseWriter, r *http.Request) error {
 // to remove a date once set.
 var patchFields = map[string]bool{
 	"title": true, "date": true, "location": true, "placeId": true,
-	"notes": true, "tags": true, "subjects": true, "credits": true, "custody": true, "attributes": true,
+	"notes": true, "tags": true, "subjects": true, "credits": true, "custody": true, "eventIds": true, "attributes": true,
 	"coverFileId": true, "needsReview": true,
 }
 
@@ -274,6 +277,13 @@ func buildPatch(raw map[string]json.RawMessage) (domain.ItemPatch, error) {
 		} else {
 			patch.Custody = domain.Clear[domain.Custody]()
 		}
+	}
+
+	var eventIDs []string
+	if present, err := decode("eventIds", &eventIDs); err != nil {
+		return patch, err
+	} else if present {
+		patch.EventIDs = domain.SetTo(toEventIDs(eventIDs))
 	}
 
 	var attributes map[string]any

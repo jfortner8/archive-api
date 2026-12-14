@@ -23,6 +23,7 @@ type (
 	SubjectID string
 	PlaceID   string
 	RelID     string
+	EventID   string
 )
 
 // Ids carry a short human-readable prefix. It costs six bytes and repays them
@@ -35,6 +36,7 @@ const (
 	prefixSubject = "sub_"
 	prefixPlace   = "plc_"
 	prefixRel     = "rel_"
+	prefixEvent   = "evt_"
 )
 
 func NewArchiveID() ArchiveID { return ArchiveID(prefixArchive + uuid.NewString()) }
@@ -42,6 +44,7 @@ func NewItemID() ItemID       { return ItemID(prefixItem + uuid.NewString()) }
 func NewSubjectID() SubjectID { return SubjectID(prefixSubject + uuid.NewString()) }
 func NewPlaceID() PlaceID     { return PlaceID(prefixPlace + uuid.NewString()) }
 func NewRelID() RelID         { return RelID(prefixRel + uuid.NewString()) }
+func NewEventID() EventID     { return EventID(prefixEvent + uuid.NewString()) }
 
 // NewFileID is minted before the upload rather than after it, so the S3 key
 // can be built from it. That is what lets the key stop containing the

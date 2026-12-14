@@ -49,6 +49,16 @@ type subjectStore interface {
 	LoadGraph(ctx context.Context, archive domain.ArchiveID) (*domain.Graph, error)
 }
 
+type eventStore interface {
+	CreateEvent(ctx context.Context, event *domain.Event) error
+	GetEvent(ctx context.Context, archive domain.ArchiveID, id domain.EventID) (domain.Event, error)
+	ListEvents(ctx context.Context, archive domain.ArchiveID) ([]domain.Event, error)
+	PatchEvent(ctx context.Context, archive domain.ArchiveID, id domain.EventID, patch domain.EventPatch, ifVersion *int64) (domain.Event, error)
+
+	// DeleteEvent also unlinks the event from every item that names it.
+	DeleteEvent(ctx context.Context, archive domain.ArchiveID, id domain.EventID, ifVersion *int64) error
+}
+
 type archiveStore interface {
 	CreateArchive(ctx context.Context, name string, owner domain.AccountID, ownerName string) (domain.Archive, error)
 	GetArchive(ctx context.Context, id domain.ArchiveID) (domain.Archive, error)
@@ -76,6 +86,7 @@ type dataStore interface {
 	itemStore
 	archiveStore
 	subjectStore
+	eventStore
 }
 
 // Server holds everything the handlers need.
@@ -138,6 +149,12 @@ func (s *Server) v1Routes() []route {
 		{"PATCH", "/v1/archives/{archiveId}/subjects/{subjectId}", s.patchSubject, true},
 		{"DELETE", "/v1/archives/{archiveId}/subjects/{subjectId}", s.deleteSubject, true},
 		{"GET", "/v1/archives/{archiveId}/subjects/{subjectId}/tree", s.getSubjectTree, true},
+
+		{"GET", "/v1/archives/{archiveId}/events", s.listEvents, true},
+		{"POST", "/v1/archives/{archiveId}/events", s.createEvent, true},
+		{"GET", "/v1/archives/{archiveId}/events/{eventId}", s.getEvent, true},
+		{"PATCH", "/v1/archives/{archiveId}/events/{eventId}", s.patchEvent, true},
+		{"DELETE", "/v1/archives/{archiveId}/events/{eventId}", s.deleteEvent, true},
 
 		{"GET", "/v1/archives/{archiveId}/relationships", s.listRelationships, true},
 		{"POST", "/v1/archives/{archiveId}/relationships", s.putRelationship, true},

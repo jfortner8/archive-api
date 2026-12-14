@@ -52,6 +52,7 @@ tags:
   - name: archives
   - name: items
   - name: subjects
+  - name: events
   - name: files
   - name: types
 
@@ -304,6 +305,7 @@ paths:
         - $ref: "#/components/parameters/FilterSubjectMode"
         - $ref: "#/components/parameters/FilterSubjectKind"
         - $ref: "#/components/parameters/FilterPlaceId"
+        - $ref: "#/components/parameters/FilterEventId"
         - $ref: "#/components/parameters/FilterHas"
         - $ref: "#/components/parameters/FilterFrom"
         - $ref: "#/components/parameters/FilterTo"
@@ -875,6 +877,118 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/archives/{archiveId}/events:
+    parameters:
+      - $ref: "#/components/parameters/ArchiveId"
+    get:
+      operationId: listEvents
+      tags: [events]
+      summary: Every event in the archive, oldest first
+      description: >
+        Deliberately unpaginated, like subjects: an archive holds tens or
+        hundreds of events, and the timeline and the event picker want them
+        all at once. Dated events come first in date order, undated ones last.
+      responses:
+        "200":
+          description: Events.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Event" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      operationId: createEvent
+      tags: [events]
+      summary: Record an event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventCreate" }
+      responses:
+        "201":
+          description: Created.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /v1/archives/{archiveId}/events/{eventId}:
+    parameters:
+      - $ref: "#/components/parameters/ArchiveId"
+      - $ref: "#/components/parameters/EventId"
+    get:
+      operationId: getEvent
+      tags: [events]
+      summary: Get one event
+      description: >
+        The items linked to it are a filter on the items collection
+        (`eventId`), not part of this response.
+      responses:
+        "200":
+          description: The event.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: patchEvent
+      tags: [events]
+      summary: Update an event
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventPatch" }
+      responses:
+        "200":
+          description: The updated event.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteEvent
+      tags: [events]
+      summary: Delete an event and unlink it from every item
+      description: >
+        Items that named the event lose it from their `eventIds`, so nothing
+        is left pointing at an event that no longer exists.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+
   /v1/archives/{archiveId}/items/index:
     parameters:
       - $ref: "#/components/parameters/ArchiveId"
@@ -912,6 +1026,7 @@ paths:
         - $ref: "#/components/parameters/FilterSubjectMode"
         - $ref: "#/components/parameters/FilterSubjectKind"
         - $ref: "#/components/parameters/FilterPlaceId"
+        - $ref: "#/components/parameters/FilterEventId"
         - $ref: "#/components/parameters/FilterHas"
         - $ref: "#/components/parameters/FilterFrom"
         - $ref: "#/components/parameters/FilterTo"
@@ -979,6 +1094,7 @@ paths:
         - $ref: "#/components/parameters/FilterSubjectMode"
         - $ref: "#/components/parameters/FilterSubjectKind"
         - $ref: "#/components/parameters/FilterPlaceId"
+        - $ref: "#/components/parameters/FilterEventId"
         - $ref: "#/components/parameters/FilterHas"
         - $ref: "#/components/parameters/FilterFrom"
         - $ref: "#/components/parameters/FilterTo"
@@ -1051,6 +1167,22 @@ components:
       in: path
       required: true
       schema: { type: string }
+    EventId:
+      name: eventId
+      in: path
+      required: true
+      schema: { type: string }
+    FilterEventId:
+      name: eventId
+      in: query
+      description: >
+        Items linked to any of these events - the photographs and the
+        invitation from one wedding.
+      schema:
+        type: array
+        items: { type: string }
+      style: form
+      explode: true
     FilterQ:
       name: q
       in: query
@@ -1568,6 +1700,10 @@ components:
           type: array
           items: { $ref: "#/components/schemas/Credit" }
         custody: { $ref: "#/components/schemas/Custody" }
+        eventIds:
+          type: array
+          description: Events this item belongs to. Omitted when there are none.
+          items: { type: string }
         capabilities:
           type: array
           description: Media families this item actually holds, not what its type permits.
@@ -1639,6 +1775,10 @@ components:
           type: array
           items: { $ref: "#/components/schemas/Credit" }
         custody: { $ref: "#/components/schemas/Custody" }
+        eventIds:
+          type: array
+          description: Events this item belongs to. Omitted when there are none.
+          items: { type: string }
         attributes:
           type: object
           additionalProperties: true
@@ -1675,6 +1815,10 @@ components:
         custody:
           allOf: [{ $ref: "#/components/schemas/Custody" }]
           description: Send `null` to clear custody.
+        eventIds:
+          type: array
+          nullable: true
+          items: { type: string }
         attributes:
           type: object
           nullable: true
@@ -1909,6 +2053,13 @@ components:
         start: { $ref: "#/components/schemas/ArchiveDate" }
         end: { $ref: "#/components/schemas/ArchiveDate" }
         notes: { type: string }
+        partnerType:
+          $ref: "#/components/schemas/PartnerType"
+        endReason:
+          $ref: "#/components/schemas/EndReason"
+        eventId:
+          type: string
+          description: The marriage event this partnership links to. Partner edges only.
 
     RelationshipCreate:
       type: object
@@ -1921,6 +2072,86 @@ components:
         start: { $ref: "#/components/schemas/ArchiveDate" }
         end: { $ref: "#/components/schemas/ArchiveDate" }
         notes: { type: string }
+        partnerType:
+          $ref: "#/components/schemas/PartnerType"
+        endReason:
+          $ref: "#/components/schemas/EndReason"
+        eventId:
+          type: string
+          description: The marriage event this partnership links to. Partner edges only.
+
+    PartnerType:
+      type: string
+      description: What kind of partnership a `partner` edge records. Partner edges only.
+      enum: [married, partner, engaged]
+
+    EndReason:
+      type: string
+      description: >
+        How a partnership ended. Partner edges only; `end` holds the date.
+        Sending the relationship again replaces start, end, notes and these
+        fields, so leaving one out clears it.
+      enum: [divorced, widowed, separated, annulled]
+
+    EventType:
+      type: string
+      enum: [birth, death, marriage, divorce, graduation, move, holiday, reunion, other]
+
+    Event:
+      type: object
+      additionalProperties: false
+      required: [id, archiveId, type, title, subjectIds, createdAt, updatedAt]
+      description: >
+        Something that happened - a wedding, a reunion, a move. Items link to
+        it through `eventIds`, and it has its own date, place and people.
+      properties:
+        id: { type: string }
+        archiveId: { type: string }
+        type: { $ref: "#/components/schemas/EventType" }
+        title: { type: string }
+        date: { $ref: "#/components/schemas/ArchiveDate" }
+        dateNormalized: { $ref: "#/components/schemas/DateNormalized" }
+        location: { $ref: "#/components/schemas/ArchiveLocation" }
+        subjectIds:
+          type: array
+          description: The people (or pets) who took part.
+          items: { type: string }
+        notes: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    EventCreate:
+      type: object
+      additionalProperties: false
+      required: [type, title]
+      properties:
+        type: { $ref: "#/components/schemas/EventType" }
+        title: { type: string, minLength: 1, maxLength: 500 }
+        date: { $ref: "#/components/schemas/ArchiveDate" }
+        location: { $ref: "#/components/schemas/ArchiveLocation" }
+        subjectIds:
+          type: array
+          items: { type: string }
+        notes: { type: string }
+
+    EventPatch:
+      type: object
+      additionalProperties: false
+      description: Absent fields are left alone; fields sent as `null` are cleared.
+      properties:
+        type: { $ref: "#/components/schemas/EventType" }
+        title: { type: string, minLength: 1, maxLength: 500 }
+        date:
+          allOf: [{ $ref: "#/components/schemas/ArchiveDate" }]
+          description: Send `null` to clear the date.
+        location:
+          allOf: [{ $ref: "#/components/schemas/ArchiveLocation" }]
+          description: Send `null` to clear the location.
+        subjectIds:
+          type: array
+          nullable: true
+          items: { type: string }
+        notes: { type: string, nullable: true }
 
     SubjectTree:
       type: object
