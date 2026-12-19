@@ -8,6 +8,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+
+	"github.com/jfortner8/archive-api/internal/domain"
+	"github.com/jfortner8/archive-api/internal/store/dynamo"
 )
 
 // cardAttr is the attribute holding an item's whole card as one map.
@@ -165,6 +168,41 @@ func (s *Store) BackfillCards(ctx context.Context, dryRun bool) (BackfillResult,
 
 		if len(out.LastEvaluatedKey) == 0 {
 			return result, nil
+		}
+		startKey = out.LastEvaluatedKey
+	}
+}
+
+// EachItem calls fn with every item in the table, across every archive.
+//
+// For one-off maintenance run from a workstation (cmd/rederive), never from
+// the API: it Scans, which the API's role deliberately cannot do. Stops at
+// the first error fn returns.
+func (s *Store) EachItem(ctx context.Context, fn func(domain.Item) error) error {
+	var startKey map[string]types.AttributeValue
+	for {
+		out, err := s.client.Scan(ctx, &dynamodb.ScanInput{
+			TableName:        &s.table,
+			FilterExpression: aws.String("begins_with(sk, :item)"),
+			ExpressionAttributeValues: map[string]types.AttributeValue{
+				":item": &types.AttributeValueMemberS{Value: dynamo.ItemPrefix},
+			},
+			ExclusiveStartKey: startKey,
+		})
+		if err != nil {
+			return fmt.Errorf("scan items: %w", err)
+		}
+		for _, av := range out.Items {
+			item, err := unmarshalItem(av)
+			if err != nil {
+				return err
+			}
+			if err := fn(item); err != nil {
+				return err
+			}
+		}
+		if len(out.LastEvaluatedKey) == 0 {
+			return nil
 		}
 		startKey = out.LastEvaluatedKey
 	}

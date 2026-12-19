@@ -1,4 +1,4 @@
-.PHONY: build build-lambda build-derive run test test-integration lint tidy backfill-cards generate docs docs-lint dev-up dev-down dev-setup
+.PHONY: build build-lambda build-derive run test test-integration lint tidy backfill-cards rederive generate docs docs-lint dev-up dev-down dev-setup
 
 build:
 	go build -o bin/api ./cmd/api
@@ -80,6 +80,16 @@ tidy:
 #   make backfill-cards ARGS=-dry-run
 backfill-cards:
 	go run ./cmd/backfill-cards -table archive $(ARGS)
+
+# One-off migration: re-renders the derivatives of every image stored sideways
+# (a non-normal EXIF orientation), now that derive applies the orientation, and
+# records each file's displayed width and height. Run once after deploying the
+# orientation fix, before the spot-tag UI ships. Needs credentials that can
+# Scan the table and read/write the bucket. Safe to re-run.
+#   make rederive BUCKET=<bucket> ARGS=-dry-run
+#   make rederive BUCKET=<bucket> ARGS=-all      # every image, not just rotated
+rederive:
+	go run ./cmd/rederive -table archive -bucket $(BUCKET) $(ARGS)
 
 # Start local stand-ins for S3 (MinIO) and DynamoDB (DynamoDB Local).
 dev-up:

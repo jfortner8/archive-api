@@ -68,7 +68,9 @@ func (e *ErrUnsupportedFormat) Error() string {
 	return "unsupported image format: " + e.Reason
 }
 
-// Derive decodes an original and renders each rung of the ladder.
+// Derive decodes an original and renders each rung of the ladder, upright:
+// the returned dimensions and every rung are in the displayed frame, after
+// the EXIF orientation is applied.
 //
 // Rungs larger than the original are skipped rather than upscaled: enlarging
 // a small scan produces a bigger file that looks worse, and the client can
@@ -85,11 +87,21 @@ func Derive(original io.Reader) (Dimensions, map[string][]byte, error) {
 	}
 
 	bounds := src.Bounds()
-	dims := Dimensions{Width: bounds.Dx(), Height: bounds.Dy()}
-	if dims.Width == 0 || dims.Height == 0 {
-		return dims, nil, &ErrUnsupportedFormat{Reason: "decoded to zero pixels"}
+	stored := Dimensions{Width: bounds.Dx(), Height: bounds.Dy()}
+	if stored.Width == 0 || stored.Height == 0 {
+		return stored, nil, &ErrUnsupportedFormat{Reason: "decoded to zero pixels"}
 	}
 	_ = format
+
+	// Everything recorded and rendered is in the DISPLAYED frame - the one a
+	// browser shows the original in - so a phone photo stored sideways gets
+	// upright derivatives and its real width and height, and a spot tag's
+	// coordinates mean the same thing on the original and on every rung.
+	orientation := ReadOrientation(raw)
+	dims := stored
+	if orientation.swapsAxes() {
+		dims = Dimensions{Width: stored.Height, Height: stored.Width}
+	}
 
 	out := map[string][]byte{}
 	for _, size := range Ladder() {
@@ -105,7 +117,7 @@ func Derive(original io.Reader) (Dimensions, map[string][]byte, error) {
 			continue
 		}
 
-		encoded, err := resizeJPEG(src, dims, size)
+		encoded, err := resizeJPEG(src, stored, orientation, size)
 		if err != nil {
 			return dims, nil, err
 		}
@@ -126,13 +138,18 @@ func Derive(original io.Reader) (Dimensions, map[string][]byte, error) {
 	return dims, out, nil
 }
 
-func resizeJPEG(src image.Image, dims Dimensions, size Size) ([]byte, error) {
+// resizeJPEG scales src, whose stored size is dims, to one rung and turns it
+// the right way up. Fit is applied in the stored frame and the result then
+// rotated, which gives exactly Fit of the displayed size, because Fit treats
+// width and height alike.
+func resizeJPEG(src image.Image, dims Dimensions, orientation Orientation, size Size) ([]byte, error) {
 	width, height := Fit(dims, size.MaxEdge)
 
 	dst := image.NewRGBA(image.Rect(0, 0, width, height))
 	// CatmullRom over ApproxBiLinear: downscaling a detailed scan by 4x shows
 	// visible aliasing with a bilinear filter, and these are generated once.
 	draw.CatmullRom.Scale(dst, dst.Bounds(), src, src.Bounds(), draw.Over, nil)
+	dst = orient(dst, orientation)
 
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, dst, &jpeg.Options{Quality: size.Quality}); err != nil {
