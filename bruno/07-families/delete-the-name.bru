@@ -1,0 +1,31 @@
+meta {
+  name: delete the name
+  type: http
+  seq: 6
+}
+
+auth:awsv4 {
+  accessKeyId: {{awsAccessKeyId}}
+  secretAccessKey: {{awsSecretAccessKey}}
+  sessionToken:
+  service: lambda
+  region: {{awsRegion}}
+  profileName:
+}
+
+delete {
+  url: {{baseUrl}}/v1/archives/{{archiveId}}/families/{{motherId}}/name
+  body: none
+  auth: awsv4
+}
+
+tests {
+  test("unnames the family", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  Removes every name the family has, through any member. Leaves the run with
+  no stored names, which `no names left behind` in Cleanup checks.
+}

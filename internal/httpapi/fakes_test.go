@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/jfortner8/archive-api/internal/authtoken"
 	"github.com/jfortner8/archive-api/internal/domain"
@@ -30,6 +31,11 @@ type fakeStore struct {
 	subjects map[domain.ArchiveID]map[domain.SubjectID]domain.Subject
 	rels     map[domain.ArchiveID]map[domain.RelID]domain.Relationship
 	events   map[domain.ArchiveID]map[domain.EventID]domain.Event
+	famNames map[domain.ArchiveID]map[domain.FamilyNameID]domain.FamilyName
+
+	// ticks makes name creation times strictly increasing, so which of two
+	// names is older never depends on the clock's resolution.
+	ticks int
 
 	types *itemtypes.Registry
 	kinds *subjecttypes.Registry
@@ -52,6 +58,7 @@ func newFakeStore() *fakeStore {
 		subjects: map[domain.ArchiveID]map[domain.SubjectID]domain.Subject{},
 		rels:     map[domain.ArchiveID]map[domain.RelID]domain.Relationship{},
 		events:   map[domain.ArchiveID]map[domain.EventID]domain.Event{},
+		famNames: map[domain.ArchiveID]map[domain.FamilyNameID]domain.FamilyName{},
 		types:    itemtypes.Default,
 		kinds:    subjecttypes.Default,
 	}
@@ -567,6 +574,20 @@ func (f *fakeStore) DeleteSubject(ctx context.Context, archive domain.ArchiveID,
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
+	// Names anchored here move before the edges go, as in the real store.
+	target, ok := domain.ReanchorTarget(id, f.subjectIDsLocked(archive), f.relsLocked(archive))
+	for nameID, name := range f.famNames[archive] {
+		if name.AnchorSubjectID != id {
+			continue
+		}
+		if !ok {
+			delete(f.famNames[archive], nameID)
+			continue
+		}
+		name.AnchorSubjectID = target
+		f.famNames[archive][nameID] = name
+	}
+
 	delete(f.subjects[archive], id)
 	for relID, rel := range f.rels[archive] {
 		if rel.FromID == id || rel.ToID == id {
@@ -748,5 +769,94 @@ func (f *fakeStore) DeleteEvent(ctx context.Context, archive domain.ArchiveID, i
 		f.items[archive][itemID] = item
 	}
 	delete(f.events[archive], id)
+	return nil
+}
+
+// The family half. Components and re-anchoring come from the same domain
+// functions the real store uses, so the fake cannot drift from its rules.
+
+func (f *fakeStore) subjectIDsLocked(archive domain.ArchiveID) []domain.SubjectID {
+	ids := make([]domain.SubjectID, 0, len(f.subjects[archive]))
+	for id := range f.subjects[archive] {
+		ids = append(ids, id)
+	}
+	return ids
+}
+
+func (f *fakeStore) relsLocked(archive domain.ArchiveID) []domain.Relationship {
+	rels := make([]domain.Relationship, 0, len(f.rels[archive]))
+	for _, rel := range f.rels[archive] {
+		rels = append(rels, rel)
+	}
+	return rels
+}
+
+func (f *fakeStore) familiesLocked(archive domain.ArchiveID) []domain.Family {
+	names := make([]domain.FamilyName, 0, len(f.famNames[archive]))
+	for _, name := range f.famNames[archive] {
+		names = append(names, name)
+	}
+	return domain.BuildFamilies(f.subjectIDsLocked(archive), f.relsLocked(archive), names)
+}
+
+func (f *fakeStore) ListFamilies(_ context.Context, archive domain.ArchiveID) ([]domain.Family, error) {
+	if err := f.take(); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.familiesLocked(archive), nil
+}
+
+func (f *fakeStore) SetFamilyName(_ context.Context, archive domain.ArchiveID, subject domain.SubjectID, name string) (domain.Family, error) {
+	name, err := domain.NormalizeFamilyName(name)
+	if err != nil {
+		return domain.Family{}, err
+	}
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	family, ok := domain.FamilyOf(f.familiesLocked(archive), subject)
+	if !ok {
+		return domain.Family{}, store.ErrNotFound
+	}
+
+	f.ticks++
+	now := time.Date(2026, 1, 1, 0, 0, f.ticks, 0, time.UTC)
+	var primary domain.FamilyName
+	if family.Name != nil {
+		primary = *family.Name
+		primary.Name, primary.UpdatedAt = name, now
+	} else {
+		primary = domain.FamilyName{
+			ID: domain.NewFamilyNameID(), ArchiveID: archive, AnchorSubjectID: subject,
+			Name: name, CreatedAt: now, UpdatedAt: now,
+		}
+	}
+
+	if f.famNames[archive] == nil {
+		f.famNames[archive] = map[domain.FamilyNameID]domain.FamilyName{}
+	}
+	f.famNames[archive][primary.ID] = primary
+	for _, other := range family.OtherNames {
+		delete(f.famNames[archive], other.ID)
+	}
+
+	family.Name, family.OtherNames, family.ID = &primary, nil, primary.AnchorSubjectID
+	return family, nil
+}
+
+func (f *fakeStore) DeleteFamilyName(_ context.Context, archive domain.ArchiveID, subject domain.SubjectID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	family, ok := domain.FamilyOf(f.familiesLocked(archive), subject)
+	if !ok {
+		return store.ErrNotFound
+	}
+	for _, name := range family.Names() {
+		delete(f.famNames[archive], name.ID)
+	}
 	return nil
 }

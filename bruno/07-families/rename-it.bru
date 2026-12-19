@@ -1,0 +1,44 @@
+meta {
+  name: rename it
+  type: http
+  seq: 3
+}
+
+auth:awsv4 {
+  accessKeyId: {{awsAccessKeyId}}
+  secretAccessKey: {{awsSecretAccessKey}}
+  sessionToken:
+  service: lambda
+  region: {{awsRegion}}
+  profileName:
+}
+
+put {
+  url: {{baseUrl}}/v1/archives/{{archiveId}}/families/{{grandmotherId}}/name
+  body: json
+  auth: awsv4
+}
+
+body:json {
+  {
+    "name": "  The Fortners  "
+  }
+}
+
+tests {
+  test("renames the same name in place", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.name).to.equal("The Fortners");
+    expect(res.body.nameId).to.equal(bru.getVar("familyNameId"));
+  });
+
+  test("without moving the family's id", function () {
+    expect(res.body.id).to.equal(bru.getVar("puppyId"));
+  });
+}
+
+docs {
+  Addressed through a different member this time. The existing name is
+  renamed and keeps its anchor, so a client looking at the family does not see
+  its id change. Surrounding space is trimmed.
+}

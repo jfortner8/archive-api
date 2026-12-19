@@ -1,0 +1,37 @@
+meta {
+  name: reject a blank name
+  type: http
+  seq: 4
+}
+
+auth:awsv4 {
+  accessKeyId: {{awsAccessKeyId}}
+  secretAccessKey: {{awsSecretAccessKey}}
+  sessionToken:
+  service: lambda
+  region: {{awsRegion}}
+  profileName:
+}
+
+put {
+  url: {{baseUrl}}/v1/archives/{{archiveId}}/families/{{motherId}}/name
+  body: json
+  auth: awsv4
+}
+
+body:json {
+  {
+    "name": "   "
+  }
+}
+
+tests {
+  test("a name has to say something", function () {
+    expect(res.getStatus()).to.equal(422);
+    expect(res.body.error.details[0].field).to.equal("name");
+  });
+}
+
+docs {
+  Deliberately fails. To unname a family, delete its name instead.
+}

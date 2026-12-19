@@ -465,6 +465,36 @@ type FacetValue struct {
 	Value string  `json:"value"`
 }
 
+// Family One connected component of the subject graph, over every relationship type. Computed on each request and never stored, so it has no record or version of its own.
+type Family struct {
+	// Id A subject id. The anchor of the family's name when it has one, otherwise its smallest member id. Stable while the family's shape is, but a merge or a split can change it - so hold on to a member id rather than this if you need to find the family again.
+	Id string `json:"id"`
+
+	// MemberIds Every subject in the family, sorted. Always at least one.
+	MemberIds []string `json:"memberIds"`
+
+	// Name The family's name. Absent when nobody has named it.
+	Name *string `json:"name,omitempty"`
+
+	// NameId The id of the stored name record behind `name`.
+	NameId *string `json:"nameId,omitempty"`
+
+	// OtherNames Further names that have landed on this family because two named families were joined and nobody chose between them yet. `name` is the oldest. A `PUT` to the family's name collapses them all into one. Absent when there is at most one name.
+	OtherNames *[]FamilyNameRef `json:"otherNames,omitempty"`
+}
+
+// FamilyNameRef defines model for FamilyNameRef.
+type FamilyNameRef struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// FamilyNameSet defines model for FamilyNameSet.
+type FamilyNameSet struct {
+	// Name Trimmed before it is stored; blank is refused.
+	Name string `json:"name"`
+}
+
 // FieldError defines model for FieldError.
 type FieldError struct {
 	Code    string `json:"code"`
@@ -1387,6 +1417,9 @@ type CreateEventJSONRequestBody = EventCreate
 
 // PatchEventJSONRequestBody defines body for PatchEvent for application/json ContentType.
 type PatchEventJSONRequestBody = EventPatch
+
+// PutFamilyNameJSONRequestBody defines body for PutFamilyName for application/json ContentType.
+type PutFamilyNameJSONRequestBody = FamilyNameSet
 
 // CreateItemJSONRequestBody defines body for CreateItem for application/json ContentType.
 type CreateItemJSONRequestBody = ItemCreate

@@ -755,6 +755,11 @@ paths:
         Edges touching the subject go with it. Leaving them would strand
         references to something that no longer exists, and every tree walk
         would then have to defend against a missing node on every hop.
+
+
+        A family name anchored on the subject is not lost with it: it moves
+        to one of the subject's neighbours in the largest part of the family
+        left behind. A subject with no relationships takes its name with it.
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       responses:
@@ -873,6 +878,114 @@ paths:
       summary: Remove a relationship
       responses:
         "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/archives/{archiveId}/families:
+    parameters:
+      - $ref: "#/components/parameters/ArchiveId"
+    get:
+      operationId: listFamilies
+      tags: [subjects]
+      summary: Every family in the archive
+      description: >
+        A family is a **connected component** of the subject graph: everyone
+        reachable from one another by any chain of relationships, of **every
+        type** - `parent`, `partner`, `owner` and `littermate` all count. So a
+        dog owned by someone is in their family, and marrying into a family
+        joins it.
+
+
+        Families are **never stored**. They are worked out from the current
+        subjects and relationships on every request, so adding an edge that
+        joins two families, or removing one that held a family together, is
+        reflected immediately and nothing can go stale. Every subject is in
+        exactly one family; someone with no relationships is a family of one.
+        These are included, and a client that only wants real families
+        filters on `memberIds` having two or more entries.
+
+
+        The only thing stored is a family's **name**, and a name is attached
+        to one member subject, its anchor. Whichever family contains the
+        anchor has the name. That is how a name survives the graph changing
+        underneath it: when a family splits, the name stays with the part
+        containing its anchor and the other part is unnamed. When two named
+        families merge, both names briefly land on one family, which reports
+        the oldest as `name` and the rest as `otherNames` until a `PUT` to its
+        name settles it.
+
+
+        Deliberately unpaginated, like the subject list it is built from.
+      responses:
+        "200":
+          description: Families, one per connected component, ordered by `id`.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Family" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/archives/{archiveId}/families/{subjectId}/name:
+    parameters:
+      - $ref: "#/components/parameters/ArchiveId"
+      - name: subjectId
+        in: path
+        required: true
+        schema: { type: string }
+        description: >
+          Any member of the family. A family has no id of its own that
+          survives a merge or a split, so it is addressed through one of its
+          members.
+    put:
+      operationId: putFamilyName
+      tags: [subjects]
+      summary: Name the family a subject belongs to
+      description: >
+        Sets the name of the family containing `subjectId`, which may be a
+        family of one.
+
+
+        If the family already has a name, that name is changed in place and
+        keeps its anchor, so the family's `id` does not move. If it has
+        several - two named families were joined and nobody chose between
+        them yet - they collapse into this one: the oldest is kept and
+        renamed, the rest are deleted. If it has none, a name is created
+        anchored on `subjectId`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FamilyNameSet" }
+      responses:
+        "200":
+          description: The family, as named.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Family" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    delete:
+      operationId: deleteFamilyName
+      tags: [subjects]
+      summary: Remove a family's name
+      description: >
+        Removes every name the family containing `subjectId` has, leaving it
+        unnamed. Succeeds when there was no name to remove, so it can be
+        retried.
+      responses:
+        "204": { description: The family is unnamed. }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -2174,6 +2287,60 @@ components:
         edges:
           type: array
           items: { $ref: "#/components/schemas/Relationship" }
+
+    Family:
+      type: object
+      additionalProperties: false
+      required: [id, memberIds]
+      description: >
+        One connected component of the subject graph, over every relationship
+        type. Computed on each request and never stored, so it has no record
+        or version of its own.
+      properties:
+        id:
+          type: string
+          description: >
+            A subject id. The anchor of the family's name when it has one,
+            otherwise its smallest member id. Stable while the family's shape
+            is, but a merge or a split can change it - so hold on to a member
+            id rather than this if you need to find the family again.
+        memberIds:
+          type: array
+          description: Every subject in the family, sorted. Always at least one.
+          items: { type: string }
+        name:
+          type: string
+          description: The family's name. Absent when nobody has named it.
+        nameId:
+          type: string
+          description: The id of the stored name record behind `name`.
+        otherNames:
+          type: array
+          description: >
+            Further names that have landed on this family because two named
+            families were joined and nobody chose between them yet. `name` is
+            the oldest. A `PUT` to the family's name collapses them all into
+            one. Absent when there is at most one name.
+          items: { $ref: "#/components/schemas/FamilyNameRef" }
+
+    FamilyNameRef:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+
+    FamilyNameSet:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Trimmed before it is stored; blank is refused.
 
     FacetValue:
       type: object
