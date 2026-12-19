@@ -59,6 +59,17 @@ type eventStore interface {
 	DeleteEvent(ctx context.Context, archive domain.ArchiveID, id domain.EventID, ifVersion *int64) error
 }
 
+// familyStore works families out from the graph on every call. Only names
+// are stored, each anchored on one member subject.
+type familyStore interface {
+	ListFamilies(ctx context.Context, archive domain.ArchiveID) ([]domain.Family, error)
+
+	// SetFamilyName and DeleteFamilyName address a family through any of its
+	// members, and return store.ErrNotFound for an unknown subject.
+	SetFamilyName(ctx context.Context, archive domain.ArchiveID, subject domain.SubjectID, name string) (domain.Family, error)
+	DeleteFamilyName(ctx context.Context, archive domain.ArchiveID, subject domain.SubjectID) error
+}
+
 type archiveStore interface {
 	CreateArchive(ctx context.Context, name string, owner domain.AccountID, ownerName string) (domain.Archive, error)
 	GetArchive(ctx context.Context, id domain.ArchiveID) (domain.Archive, error)
@@ -87,6 +98,7 @@ type dataStore interface {
 	archiveStore
 	subjectStore
 	eventStore
+	familyStore
 }
 
 // Server holds everything the handlers need.
@@ -149,6 +161,10 @@ func (s *Server) v1Routes() []route {
 		{"PATCH", "/v1/archives/{archiveId}/subjects/{subjectId}", s.patchSubject, true},
 		{"DELETE", "/v1/archives/{archiveId}/subjects/{subjectId}", s.deleteSubject, true},
 		{"GET", "/v1/archives/{archiveId}/subjects/{subjectId}/tree", s.getSubjectTree, true},
+
+		{"GET", "/v1/archives/{archiveId}/families", s.listFamilies, true},
+		{"PUT", "/v1/archives/{archiveId}/families/{subjectId}/name", s.putFamilyName, true},
+		{"DELETE", "/v1/archives/{archiveId}/families/{subjectId}/name", s.deleteFamilyName, true},
 
 		{"GET", "/v1/archives/{archiveId}/events", s.listEvents, true},
 		{"POST", "/v1/archives/{archiveId}/events", s.createEvent, true},

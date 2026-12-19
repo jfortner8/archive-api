@@ -183,6 +183,10 @@ func (s *Store) PatchSubject(
 // exists, and a tree walk would then have to defend against missing nodes on
 // every hop. Cleaning up here keeps the graph an invariant rather than
 // something every reader re-checks.
+//
+// A family name anchored on the subject moves to one of its neighbours, in
+// the largest part of the family left behind, in the same transaction; with
+// no neighbours it is deleted (see domain.ReanchorTarget).
 func (s *Store) DeleteSubject(ctx context.Context, archive domain.ArchiveID, id domain.SubjectID, ifVersion *int64) error {
 	relationships, err := s.ListRelationships(ctx, archive)
 	if err != nil {
@@ -199,6 +203,15 @@ func (s *Store) DeleteSubject(ctx context.Context, archive domain.ArchiveID, id 
 			Key:       keyToAV(dynamo.RelKey(archive, rel.FromID, string(rel.Type), rel.ToID)),
 		}})
 	}
+
+	// A family name anchored on this subject would otherwise be stranded,
+	// so it moves to a neighbour in the same transaction - worked out from
+	// the edges as they are before this delete removes them.
+	reanchor, err := s.reanchorWrites(ctx, archive, id, relationships)
+	if err != nil {
+		return err
+	}
+	writes = append(writes, reanchor...)
 
 	subjectDelete := &types.Delete{
 		TableName:           &s.table,

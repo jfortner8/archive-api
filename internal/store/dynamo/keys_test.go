@@ -56,10 +56,19 @@ func TestSortKeyRoundTrips(t *testing.T) {
 		t.Errorf("mirror round trip = %q, %v; want %q", gotArchive, err, archive)
 	}
 
+	name := domain.FamilyNameID("fnm_abc")
+	gotName, err := FamilyNameIDFromSK(FamilyNameKey(archive, name).SK)
+	if err != nil || gotName != name {
+		t.Errorf("family name round trip = %q, %v; want %q", gotName, err, name)
+	}
+
 	// A sort key of the wrong entity type must be rejected, not silently
 	// reinterpreted.
 	if _, err := ItemIDFromSK(MemberKey(archive, account).SK); err == nil {
 		t.Error("a membership sort key parsed as an item")
+	}
+	if _, err := FamilyNameIDFromSK(SubjectKey(archive, "sub_abc").SK); err == nil {
+		t.Error("a subject sort key parsed as a family name")
 	}
 }
 

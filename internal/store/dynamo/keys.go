@@ -11,6 +11,7 @@
 //	ARCH#<aid>      / PLACE#<placeId>
 //	ARCH#<aid>      / REL#<from>#<type>#<to>  a relationship edge
 //	ARCH#<aid>      / EVENT#<eventId>         an event items can link to
+//	ARCH#<aid>      / FAMNAME#<nameId>        a family's name (families are computed)
 //
 // This file is deliberately the only place that knows any of that. Key
 // construction is where a mistake is both easiest to make and hardest to
@@ -44,6 +45,7 @@ const (
 	placeSK   = "PLACE#"
 	relSK     = "REL#"
 	eventSK   = "EVENT#"
+	famNameSK = "FAMNAME#"
 )
 
 // SpineIndexName is the index the spine is read from: every item in an
@@ -99,6 +101,21 @@ func EventKey(archive domain.ArchiveID, event domain.EventID) Key {
 	return Key{PK: archivePK(archive), SK: eventSK + string(event)}
 }
 
+// FamilyNameKey addresses a stored family name. Families themselves have no
+// row: they are connected components, computed on read.
+func FamilyNameKey(archive domain.ArchiveID, id domain.FamilyNameID) Key {
+	return Key{PK: archivePK(archive), SK: famNameSK + string(id)}
+}
+
+// FamilyNameIDFromSK recovers a family name id from its sort key.
+func FamilyNameIDFromSK(sk string) (domain.FamilyNameID, error) {
+	id, ok := strings.CutPrefix(sk, famNameSK)
+	if !ok || id == "" {
+		return "", fmt.Errorf("sort key %q is not a family name", sk)
+	}
+	return domain.FamilyNameID(id), nil
+}
+
 // EventIDFromSK recovers an event id from its sort key.
 func EventIDFromSK(sk string) (domain.EventID, error) {
 	id, ok := strings.CutPrefix(sk, eventSK)
@@ -124,12 +141,13 @@ func RelKey(archive domain.ArchiveID, from domain.SubjectID, relType string, to 
 
 // Prefixes for begins_with queries over one archive's partition.
 const (
-	MemberPrefix  = memberSK
-	ItemPrefix    = itemSK
-	SubjectPrefix = subjectSK
-	PlacePrefix   = placeSK
-	RelPrefix     = relSK
-	EventPrefix   = eventSK
+	MemberPrefix     = memberSK
+	ItemPrefix       = itemSK
+	SubjectPrefix    = subjectSK
+	PlacePrefix      = placeSK
+	RelPrefix        = relSK
+	EventPrefix      = eventSK
+	FamilyNamePrefix = famNameSK
 )
 
 // ItemIDFromSK recovers an item id from its sort key.
