@@ -162,6 +162,14 @@ const (
 	PartnerTypePartner PartnerType = "partner"
 )
 
+// Defines values for RegionTargetKind.
+const (
+	RegionTargetKindEvent    RegionTargetKind = "event"
+	RegionTargetKindLocation RegionTargetKind = "location"
+	RegionTargetKindSubject  RegionTargetKind = "subject"
+	RegionTargetKindTag      RegionTargetKind = "tag"
+)
+
 // Defines values for RelationshipType.
 const (
 	RelationshipTypeLittermate RelationshipType = "littermate"
@@ -593,9 +601,12 @@ type Item struct {
 	Location *ArchiveLocation `json:"location,omitempty"`
 
 	// NeedsReview True when the item has been flagged as not yet catalogued - for example one of a batch uploaded with nothing but a filename. Omitted when false. Set by the client, never derived: an undated item may be fully catalogued.
-	NeedsReview *bool        `json:"needsReview,omitempty"`
-	Notes       *string      `json:"notes,omitempty"`
-	PlaceId     *string      `json:"placeId,omitempty"`
+	NeedsReview *bool   `json:"needsReview,omitempty"`
+	Notes       *string `json:"notes,omitempty"`
+	PlaceId     *string `json:"placeId,omitempty"`
+
+	// Regions Spot tags on this item's images. Omitted when there are none. Every subject, tag and event spot tag also appears in the item-level `subjects`, `tags` or `eventIds`, so filters and facets need not know regions exist.
+	Regions     *[]Region    `json:"regions,omitempty"`
 	Subjects    []SubjectRef `json:"subjects"`
 	Tags        []string     `json:"tags"`
 	Title       string       `json:"title"`
@@ -706,12 +717,15 @@ type ItemPatch struct {
 	Location *ArchiveLocation `json:"location,omitempty"`
 
 	// NeedsReview Set false once the item has been catalogued.
-	NeedsReview *bool         `json:"needsReview,omitempty"`
-	Notes       *string       `json:"notes"`
-	PlaceId     *string       `json:"placeId"`
-	Subjects    *[]SubjectRef `json:"subjects"`
-	Tags        *[]string     `json:"tags"`
-	Title       *string       `json:"title,omitempty"`
+	NeedsReview *bool   `json:"needsReview,omitempty"`
+	Notes       *string `json:"notes"`
+	PlaceId     *string `json:"placeId"`
+
+	// Regions Replaces every spot tag; `null` clears them. Leave it out and the server instead drops any spot tag whose file, subject, tag or event is gone after this patch - so removing a person from `subjects` removes their spot too. Not accepted on create: spot tags need file ids, which exist only once files are attached.
+	Regions  *[]Region     `json:"regions"`
+	Subjects *[]SubjectRef `json:"subjects"`
+	Tags     *[]string     `json:"tags"`
+	Title    *string       `json:"title,omitempty"`
 }
 
 // ItemType defines model for ItemType.
@@ -805,6 +819,49 @@ type PageInfo struct {
 
 // PartnerType What kind of partnership a `partner` edge records. Partner edges only.
 type PartnerType string
+
+// Region A spot tag: a dot, or a box when `w` and `h` are given, on one image file of the item. Coordinates are normalized to 0..1 in the image's displayed frame, after EXIF orientation - the frame the derivatives are rendered in.
+type Region struct {
+	// FileId An `image/*` file on this item - one version, side or page.
+	FileId string `json:"fileId"`
+
+	// H Box height. Given together with `w`.
+	H *float64 `json:"h,omitempty"`
+
+	// Id `rgn_…`. Assigned by the server when absent, so a client adding a spot leaves it out and keeps it when editing an existing one.
+	Id *string `json:"id,omitempty"`
+
+	// Target What a spot tag points at. Exactly the field matching `kind` is set. A subject, tag or event must already be in the item's `subjects`, `tags` or `eventIds`; a location has no item-level twin.
+	Target RegionTarget `json:"target"`
+
+	// W Box width. Omit `w` and `h` for a dot. A box must stay inside the image.
+	W *float64 `json:"w,omitempty"`
+
+	// X Centre, from the left edge.
+	X float64 `json:"x"`
+
+	// Y Centre, from the top edge.
+	Y float64 `json:"y"`
+}
+
+// RegionTarget What a spot tag points at. Exactly the field matching `kind` is set. A subject, tag or event must already be in the item's `subjects`, `tags` or `eventIds`; a location has no item-level twin.
+type RegionTarget struct {
+	// EventId For kind=event.
+	EventId *string          `json:"eventId,omitempty"`
+	Kind    RegionTargetKind `json:"kind"`
+
+	// Location For kind=location. A label, with an optional point.
+	Location *ArchiveLocation `json:"location,omitempty"`
+
+	// SubjectId For kind=subject.
+	SubjectId *string `json:"subjectId,omitempty"`
+
+	// Tag For kind=tag.
+	Tag *string `json:"tag,omitempty"`
+}
+
+// RegionTargetKind defines model for RegionTarget.Kind.
+type RegionTargetKind string
 
 // Relationship defines model for Relationship.
 type Relationship struct {

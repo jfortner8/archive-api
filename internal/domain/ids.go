@@ -25,6 +25,9 @@ type (
 	RelID     string
 	EventID   string
 
+	// RegionID identifies one spot tag on an item's image.
+	RegionID string
+
 	// FamilyNameID identifies a stored family name. A family itself has no
 	// id: it is computed, never stored.
 	FamilyNameID string
@@ -42,6 +45,7 @@ const (
 	prefixRel     = "rel_"
 	prefixEvent   = "evt_"
 	prefixFamName = "fnm_"
+	prefixRegion  = "rgn_"
 )
 
 func NewArchiveID() ArchiveID { return ArchiveID(prefixArchive + uuid.NewString()) }
@@ -50,6 +54,7 @@ func NewSubjectID() SubjectID { return SubjectID(prefixSubject + uuid.NewString(
 func NewPlaceID() PlaceID     { return PlaceID(prefixPlace + uuid.NewString()) }
 func NewRelID() RelID         { return RelID(prefixRel + uuid.NewString()) }
 func NewEventID() EventID     { return EventID(prefixEvent + uuid.NewString()) }
+func NewRegionID() RegionID   { return RegionID(prefixRegion + uuid.NewString()) }
 
 func NewFamilyNameID() FamilyNameID { return FamilyNameID(prefixFamName + uuid.NewString()) }
 

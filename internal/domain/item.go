@@ -202,6 +202,10 @@ type Item struct {
 	Attributes map[string]any `json:"attributes,omitempty" dynamodbav:"attributes,omitempty"`
 
 	Files []File `json:"files" dynamodbav:"files"`
+
+	// Regions are spot tags on the item's images. Here rather than on the
+	// card, so the spine index (gsi2) is unchanged - see region.go.
+	Regions []Region `json:"regions,omitempty" dynamodbav:"regions,omitempty"`
 }
 
 // Type resolves this item's entry in the registry. Returns false for a type
@@ -354,6 +358,7 @@ func (i *Item) Normalize(reg *itemtypes.Registry) error {
 	}
 
 	i.Location.Normalize()
+	i.normalizeRegions()
 	i.EventIDs = dedupe(i.EventIDs)
 	if len(i.EventIDs) == 0 {
 		i.EventIDs = nil

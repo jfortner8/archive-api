@@ -1862,6 +1862,68 @@ components:
             files:
               type: array
               items: { $ref: "#/components/schemas/File" }
+            regions:
+              type: array
+              maxItems: 200
+              description: >
+                Spot tags on this item's images. Omitted when there are none.
+                Every subject, tag and event spot tag also appears in the
+                item-level `subjects`, `tags` or `eventIds`, so filters and
+                facets need not know regions exist.
+              items: { $ref: "#/components/schemas/Region" }
+
+    Region:
+      type: object
+      additionalProperties: false
+      required: [fileId, x, y, target]
+      description: >
+        A spot tag: a dot, or a box when `w` and `h` are given, on one image
+        file of the item. Coordinates are normalized to 0..1 in the image's
+        displayed frame, after EXIF orientation - the frame the derivatives
+        are rendered in.
+      properties:
+        id:
+          type: string
+          description: >
+            `rgn_…`. Assigned by the server when absent, so a client adding a
+            spot leaves it out and keeps it when editing an existing one.
+        fileId:
+          type: string
+          description: An `image/*` file on this item - one version, side or page.
+        x: { type: number, format: double, minimum: 0, maximum: 1, description: "Centre, from the left edge." }
+        y: { type: number, format: double, minimum: 0, maximum: 1, description: "Centre, from the top edge." }
+        w:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          description: Box width. Omit `w` and `h` for a dot. A box must stay inside the image.
+        h:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          description: Box height. Given together with `w`.
+        target: { $ref: "#/components/schemas/RegionTarget" }
+
+    RegionTarget:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      description: >
+        What a spot tag points at. Exactly the field matching `kind` is set.
+        A subject, tag or event must already be in the item's `subjects`,
+        `tags` or `eventIds`; a location has no item-level twin.
+      properties:
+        kind:
+          type: string
+          enum: [subject, tag, event, location]
+        subjectId: { type: string, description: For kind=subject. }
+        tag: { type: string, description: For kind=tag. }
+        eventId: { type: string, description: For kind=event. }
+        location:
+          allOf: [{ $ref: "#/components/schemas/ArchiveLocation" }]
+          description: For kind=location. A label, with an optional point.
 
     MediaFamily:
       type: string
@@ -1940,6 +2002,17 @@ components:
         needsReview:
           type: boolean
           description: Set false once the item has been catalogued.
+        regions:
+          type: array
+          nullable: true
+          maxItems: 200
+          description: >
+            Replaces every spot tag; `null` clears them. Leave it out and the
+            server instead drops any spot tag whose file, subject, tag or
+            event is gone after this patch - so removing a person from
+            `subjects` removes their spot too. Not accepted on create: spot
+            tags need file ids, which exist only once files are attached.
+          items: { $ref: "#/components/schemas/Region" }
 
     ItemType:
       type: object

@@ -78,6 +78,69 @@ func toGenItem(item domain.Item, urls fileURLs) gen.Item {
 	if len(item.Attributes) > 0 {
 		out.Attributes = &item.Attributes
 	}
+	if len(item.Regions) > 0 {
+		regions := toGenRegions(item.Regions)
+		out.Regions = &regions
+	}
+	return out
+}
+
+func toGenRegions(regions []domain.Region) []gen.Region {
+	out := make([]gen.Region, 0, len(regions))
+	for _, r := range regions {
+		region := gen.Region{
+			Id:     optional(string(r.ID)),
+			FileId: string(r.FileID),
+			X:      r.X,
+			Y:      r.Y,
+			Target: gen.RegionTarget{
+				Kind:      gen.RegionTargetKind(r.Target.Kind),
+				SubjectId: optional(string(r.Target.SubjectID)),
+				Tag:       optional(r.Target.Tag),
+				EventId:   optional(string(r.Target.EventID)),
+				Location:  toGenLocation(r.Target.Location),
+			},
+		}
+		if r.IsBox() {
+			region.W, region.H = ptr(r.W), ptr(r.H)
+		}
+		out = append(out, region)
+	}
+	return out
+}
+
+func fromGenRegions(regions []gen.Region) []domain.Region {
+	out := make([]domain.Region, 0, len(regions))
+	for _, r := range regions {
+		region := domain.Region{
+			FileID: domain.FileID(r.FileId),
+			X:      r.X,
+			Y:      r.Y,
+			Target: domain.RegionTarget{
+				Kind:     domain.RegionKind(r.Target.Kind),
+				Location: fromGenLocation(r.Target.Location),
+			},
+		}
+		if r.Id != nil {
+			region.ID = domain.RegionID(*r.Id)
+		}
+		if r.W != nil {
+			region.W = *r.W
+		}
+		if r.H != nil {
+			region.H = *r.H
+		}
+		if r.Target.SubjectId != nil {
+			region.Target.SubjectID = domain.SubjectID(*r.Target.SubjectId)
+		}
+		if r.Target.Tag != nil {
+			region.Target.Tag = *r.Target.Tag
+		}
+		if r.Target.EventId != nil {
+			region.Target.EventID = domain.EventID(*r.Target.EventId)
+		}
+		out = append(out, region)
+	}
 	return out
 }
 

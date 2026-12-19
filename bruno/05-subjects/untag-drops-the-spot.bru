@@ -1,0 +1,50 @@
+meta {
+  name: untag drops the spot
+  type: http
+  seq: 10
+}
+
+auth:awsv4 {
+  accessKeyId: {{awsAccessKeyId}}
+  secretAccessKey: {{awsSecretAccessKey}}
+  sessionToken:
+  service: lambda
+  region: {{awsRegion}}
+  profileName:
+}
+
+patch {
+  url: {{baseUrl}}/v1/archives/{{archiveId}}/items/{{itemId}}
+  body: json
+  auth: awsv4
+}
+
+body:json {
+  {
+    "subjects": [
+      { "id": "{{grandmotherId}}", "kind": "person", "name": "Ruth Fortner" }
+    ]
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+    bru.setVar("itemEtag", res.getHeader("etag"));
+  }
+}
+
+tests {
+  test("Rufus's spot went with his chip", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.regions).to.have.lengthOf(2);
+    res.body.regions.forEach(function (r) {
+      expect(r.target.subjectId).to.not.equal(bru.getVar("dogId"));
+    });
+  });
+}
+
+docs {
+  The PATCH leaves `regions` out, so the server prunes any spot whose subject,
+  tag or event is gone. An edit form that has never heard of spots still
+  cleans up after itself.
+}
