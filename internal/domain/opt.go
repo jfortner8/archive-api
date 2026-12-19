@@ -58,6 +58,11 @@ type ItemPatch struct {
 	Attributes  Opt[map[string]any]
 	CoverFileID Opt[FileID]
 	NeedsReview Opt[bool]
+
+	// Regions replaces every spot tag when set; null clears them. When it is
+	// absent the item's regions are pruned instead, so a spot whose subject,
+	// tag or event the same patch removed goes with it.
+	Regions Opt[[]Region]
 }
 
 // Apply mutates an item in place. Call Normalize afterwards to refresh the
@@ -135,5 +140,13 @@ func (p ItemPatch) Apply(item *Item) {
 	}
 	if v, ok := p.NeedsReview.Get(); ok {
 		item.NeedsReview = v
+	}
+
+	// Last, so pruning sees the subjects, tags and event ids this patch set.
+	if p.Regions.Set {
+		v, _ := p.Regions.Get()
+		item.Regions = v
+	} else {
+		item.PruneRegions()
 	}
 }
