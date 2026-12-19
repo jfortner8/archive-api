@@ -1,0 +1,38 @@
+meta {
+  name: reject an unknown subject
+  type: http
+  seq: 5
+}
+
+auth:awsv4 {
+  accessKeyId: {{awsAccessKeyId}}
+  secretAccessKey: {{awsSecretAccessKey}}
+  sessionToken:
+  service: lambda
+  region: {{awsRegion}}
+  profileName:
+}
+
+put {
+  url: {{baseUrl}}/v1/archives/{{archiveId}}/families/sub_does-not-exist/name
+  body: json
+  auth: awsv4
+}
+
+body:json {
+  {
+    "name": "Nobody's family"
+  }
+}
+
+tests {
+  test("there is no family to name", function () {
+    expect(res.getStatus()).to.equal(404);
+    expect(res.body.error.code).to.equal("not_found");
+  });
+}
+
+docs {
+  Deliberately fails, with the same 404 a subject in someone else's archive
+  would get.
+}

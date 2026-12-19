@@ -19,7 +19,7 @@ the archive id, `create photo` captures the item id and its ETag, `request
 upload url` captures the file id and the presigned URL.
 
 Folders are numbered because that order matters — `06-tree` needs the people
-`05-subjects` created.
+`05-subjects` created, and `07-families` names the family they make up.
 
 ## The one thing you have to fetch yourself
 
@@ -45,7 +45,7 @@ verifier requires `token_use` to be `access`.
 
 ## Requests that are meant to fail
 
-Seven of them assert a rejection rather than a success, because the rules are
+Nine of them assert a rejection rather than a success, because the rules are
 the interesting part:
 
 | Request | Asserts |
@@ -57,6 +57,8 @@ the interesting part:
 | `reject an unknown attribute` | `422` — a pet has no `favouriteSnack` |
 | `reject a person parenting a dog` | `422` — people and animals cannot share descendants |
 | `reject a cycle` | `422` — nobody can be their own ancestor |
+| `reject a blank name` | `422` — to unname a family, delete its name |
+| `reject an unknown subject` | `404` — a family is addressed through a member, and there is none |
 
 ## The production environment
 

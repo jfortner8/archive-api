@@ -1,0 +1,48 @@
+meta {
+  name: name the family through a member
+  type: http
+  seq: 2
+}
+
+auth:awsv4 {
+  accessKeyId: {{awsAccessKeyId}}
+  secretAccessKey: {{awsSecretAccessKey}}
+  sessionToken:
+  service: lambda
+  region: {{awsRegion}}
+  profileName:
+}
+
+put {
+  url: {{baseUrl}}/v1/archives/{{archiveId}}/families/{{puppyId}}/name
+  body: json
+  auth: awsv4
+}
+
+body:json {
+  {
+    "name": "Fortner family"
+  }
+}
+
+script:post-response {
+  bru.setVar("familyNameId", res.body.nameId);
+}
+
+tests {
+  test("names the family the puppy is in", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.name).to.equal("Fortner family");
+    expect(res.body.memberIds).to.include(bru.getVar("grandmotherId"));
+  });
+
+  test("anchored on the member it was addressed through", function () {
+    expect(res.body.id).to.equal(bru.getVar("puppyId"));
+  });
+}
+
+docs {
+  A family has no id that survives a merge or a split, so it is addressed
+  through any of its members. The name is stored against that member, its
+  anchor, and follows whichever family the anchor is in.
+}

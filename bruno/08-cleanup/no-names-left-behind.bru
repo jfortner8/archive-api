@@ -1,0 +1,51 @@
+meta {
+  name: no names left behind
+  type: http
+  seq: 5
+}
+
+auth:awsv4 {
+  accessKeyId: {{awsAccessKeyId}}
+  secretAccessKey: {{awsSecretAccessKey}}
+  sessionToken:
+  service: lambda
+  region: {{awsRegion}}
+  profileName:
+}
+
+get {
+  url: {{baseUrl}}/v1/archives/{{archiveId}}/families
+  body: none
+  auth: awsv4
+}
+
+tests {
+  test("the family this run named is unnamed again", function () {
+    expect(res.getStatus()).to.equal(200);
+    const family = res.body.data.find(f => f.memberIds.includes(bru.getVar("grandmotherId")));
+    expect(family).to.exist;
+    expect(family.name).to.be.undefined;
+  });
+
+  test("and the name this run created is nowhere", function () {
+    const id = bru.getVar("familyNameId");
+    res.body.data.forEach(function (f) {
+      expect(f.nameId).to.not.equal(id);
+      (f.otherNames || []).forEach(o => expect(o.id).to.not.equal(id));
+    });
+  });
+
+  test("and the deleted dog is in no family", function () {
+    const dog = bru.getVar("dogId");
+    res.body.data.forEach(function (f) {
+      expect(f.memberIds).to.not.include(dog);
+    });
+  });
+}
+
+docs {
+  Families are computed, so deleting a subject cannot leave one behind; only
+  a name could outlive what it named. A name anchored on a deleted subject
+  moves to one of its neighbours, so none should be left from this run. Scoped to
+  this run's family, so names people gave real families do not fail it.
+}
