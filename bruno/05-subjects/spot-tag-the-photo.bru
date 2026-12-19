@@ -1,0 +1,70 @@
+meta {
+  name: spot tag the photo
+  type: http
+  seq: 8
+}
+
+auth:awsv4 {
+  accessKeyId: {{awsAccessKeyId}}
+  secretAccessKey: {{awsSecretAccessKey}}
+  sessionToken:
+  service: lambda
+  region: {{awsRegion}}
+  profileName:
+}
+
+patch {
+  url: {{baseUrl}}/v1/archives/{{archiveId}}/items/{{itemId}}
+  body: json
+  auth: awsv4
+}
+
+body:json {
+  {
+    "regions": [
+      {
+        "fileId": "{{fileId}}",
+        "x": 0.42, "y": 0.31,
+        "target": { "kind": "subject", "subjectId": "{{grandmotherId}}" }
+      },
+      {
+        "fileId": "{{fileId}}",
+        "x": 0.7, "y": 0.8, "w": 0.2, "h": 0.3,
+        "target": { "kind": "subject", "subjectId": "{{dogId}}" }
+      },
+      {
+        "fileId": "{{fileId}}",
+        "x": 0.5, "y": 0.1,
+        "target": { "kind": "location", "location": { "label": "Mount Pisgah", "lat": 35.4176, "lon": -82.7471 } }
+      }
+    ]
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+    bru.setVar("itemEtag", res.getHeader("etag"));
+  }
+}
+
+tests {
+  test("the spots are stored with server-assigned ids", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.regions).to.have.lengthOf(3);
+    res.body.regions.forEach(function (r) {
+      expect(r.id).to.match(/^rgn_/);
+    });
+  });
+
+  test("a dot has no size and a box keeps its size", function () {
+    expect(res.body.regions[0].w).to.equal(undefined);
+    expect(res.body.regions[1].w).to.equal(0.2);
+  });
+}
+
+docs {
+  Spot tags: a dot or a box on one image file, pointing at a subject, tag,
+  event or location. Every subject, tag or event spot must already be an
+  item-level tag - Ruth and Rufus were tagged by the previous request - so
+  filters, facets and the index never need to know spots exist.
+}

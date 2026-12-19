@@ -167,12 +167,13 @@ func (s *Store) AppendFile(ctx context.Context, archive domain.ArchiveID, id dom
 	})
 }
 
-// DeleteFile detaches a file.
+// DeleteFile detaches a file, and drops the spot tags drawn on it.
 func (s *Store) DeleteFile(ctx context.Context, archive domain.ArchiveID, id domain.ItemID, fileID domain.FileID, ifVersion *int64) (domain.Item, error) {
 	return s.mutateItem(ctx, archive, id, ifVersion, func(item *domain.Item) error {
 		for idx, f := range item.Files {
 			if f.ID == fileID {
 				item.Files = append(item.Files[:idx], item.Files[idx+1:]...)
+				item.PruneRegions()
 				return nil
 			}
 		}

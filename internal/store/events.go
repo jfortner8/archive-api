@@ -200,7 +200,8 @@ func (s *Store) PatchEvent(
 	}
 }
 
-// DeleteEvent removes an event and unlinks it from every item that names it.
+// DeleteEvent removes an event and unlinks it from every item that names it,
+// spot tags included.
 //
 // Items are unlinked first. If that stops partway the event is still there
 // and the delete can simply be retried; the other order would leave items
@@ -222,6 +223,8 @@ func (s *Store) DeleteEvent(ctx context.Context, archive domain.ArchiveID, id do
 	for _, card := range linked {
 		_, err := s.mutateItem(ctx, archive, card.ID, nil, func(item *domain.Item) error {
 			item.EventIDs = WithoutEvent(item.EventIDs, id)
+			// Spot tags pointing at the event go in the same write.
+			item.PruneRegions()
 			return nil
 		})
 		if err != nil && !errors.Is(err, ErrNotFound) {

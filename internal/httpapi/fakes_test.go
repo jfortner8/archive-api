@@ -281,6 +281,7 @@ func (f *fakeStore) DeleteFile(ctx context.Context, archive domain.ArchiveID, id
 	for idx, existing := range item.Files {
 		if existing.ID == fileID {
 			item.Files = append(item.Files[:idx:idx], item.Files[idx+1:]...)
+			item.PruneRegions()
 			item.Version++
 			_ = item.Normalize(f.types)
 
@@ -764,6 +765,7 @@ func (f *fakeStore) DeleteEvent(ctx context.Context, archive domain.ArchiveID, i
 			continue
 		}
 		item.EventIDs = kept
+		item.PruneRegions()
 		item.Version++
 		_ = item.Normalize(f.types)
 		f.items[archive][itemID] = item

@@ -137,7 +137,7 @@ func (s *Server) createItem(w http.ResponseWriter, r *http.Request) error {
 var patchFields = map[string]bool{
 	"title": true, "date": true, "location": true, "placeId": true,
 	"notes": true, "tags": true, "subjects": true, "credits": true, "custody": true, "eventIds": true, "attributes": true,
-	"coverFileId": true, "needsReview": true,
+	"coverFileId": true, "needsReview": true, "regions": true,
 }
 
 func (s *Server) patchItem(w http.ResponseWriter, r *http.Request) error {
@@ -314,6 +314,20 @@ func buildPatch(raw map[string]json.RawMessage) (domain.ItemPatch, error) {
 			return patch, errBadRequest("needsReview must be true or false")
 		}
 		patch.NeedsReview = domain.SetTo(*needsReview)
+	}
+
+	// Spot tags are replaced whole; null clears them. Absent is not the same
+	// as empty: the store prunes instead, so a form that never heard of
+	// regions still drops the spot of a person it untagged.
+	var regions []gen.Region
+	if present, err := decode("regions", &regions); err != nil {
+		return patch, err
+	} else if present {
+		if regions == nil {
+			patch.Regions = domain.Clear[[]domain.Region]()
+		} else {
+			patch.Regions = domain.SetTo(fromGenRegions(regions))
+		}
 	}
 
 	return patch, nil

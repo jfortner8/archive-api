@@ -1,0 +1,46 @@
+meta {
+  name: reject a spot without its tag
+  type: http
+  seq: 9
+}
+
+auth:awsv4 {
+  accessKeyId: {{awsAccessKeyId}}
+  secretAccessKey: {{awsSecretAccessKey}}
+  sessionToken:
+  service: lambda
+  region: {{awsRegion}}
+  profileName:
+}
+
+patch {
+  url: {{baseUrl}}/v1/archives/{{archiveId}}/items/{{itemId}}
+  body: json
+  auth: awsv4
+}
+
+body:json {
+  {
+    "regions": [
+      {
+        "fileId": "{{fileId}}",
+        "x": 0.5, "y": 0.5,
+        "target": { "kind": "tag", "tag": "not-on-this-item" }
+      }
+    ]
+  }
+}
+
+tests {
+  test("a spot must have an item-level twin", function () {
+    expect(res.getStatus()).to.equal(422);
+    expect(res.body.error.details[0].field).to.equal("regions[0].target.tag");
+    expect(res.body.error.details[0].code).to.equal("not_on_item");
+  });
+}
+
+docs {
+  Deliberately fails. A client adding a tag spot adds the tag to `tags` in the
+  same PATCH; sending the spot alone is a client bug, so it is refused rather
+  than silently creating the item-level tag.
+}
